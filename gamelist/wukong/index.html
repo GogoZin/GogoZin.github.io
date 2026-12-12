@@ -61,12 +61,33 @@ box-shadow:inset 0 0 40px rgba(0,0,0,.35),0 4px 18px rgba(0,0,0,.6);
 background:#87ceeb;
 }
 #lcdBg,#lcdChars,#lcdFx{position:absolute;inset:0}
-#lcdBg svg{width:100%;height:100%;display:block}
+#lcdBg{overflow:hidden}
+.bgSky{position:absolute;inset:0}
+.bgSky svg{width:100%;height:100%;display:block}
+.bgLayer{position:absolute;inset:0;overflow:hidden}
+.bgStrip{display:flex;width:200%;height:100%;will-change:transform;animation:bgScroll var(--dur,13s) linear infinite}
+.bgTile{flex:0 0 50%;height:100%}
+.bgTile svg{width:100%;height:100%;display:block}
+@keyframes bgScroll{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 #lcdChars{pointer-events:none}
-.charRow{position:absolute;left:4%;right:4%;bottom:6%;display:flex;justify-content:space-between;align-items:flex-end}
-.charRow .ch{width:19%;max-width:110px;animation:bob 1.1s ease-in-out infinite}
-.charRow .ch:nth-child(2){animation-delay:.15s}.charRow .ch:nth-child(3){animation-delay:.3s}.charRow .ch:nth-child(4){animation-delay:.45s}
-.charRow svg{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 3px rgba(0,0,0,.35))}
+.charRow{position:absolute;left:4%;right:4%;bottom:3.5%;display:flex;justify-content:space-between;align-items:flex-end;--step:.64s}
+.charRow.hurry{--step:.55s}
+.charRow .ch{width:19%;max-width:110px}
+.charRow svg{width:100%;height:auto;display:block}
+/* 原地走路：雙腿髖部為軸交替擺動、手臂反向、身體起伏、影子縮放 */
+.walk .legF,.walk .legB,.walk .armF,.walk .armB{transform-box:view-box}
+.walk .legF{transform-origin:44px 96px;animation:legSwing var(--step) ease-in-out infinite;animation-delay:var(--ph,0s)}
+.walk .legB{transform-origin:57px 96px;animation:legSwing var(--step) ease-in-out infinite;animation-delay:calc(var(--ph,0s) - var(--step)/2)}
+.walk .armF{transform-origin:40px 60px;animation:armSwing var(--step) ease-in-out infinite;animation-delay:calc(var(--ph,0s) - var(--step)/2)}
+.walk .armB{transform-origin:60px 60px;animation:armSwing var(--step) ease-in-out infinite;animation-delay:var(--ph,0s)}
+.walk .wBob{animation:wBob calc(var(--step)/2) ease-in-out infinite;animation-delay:var(--ph,0s)}
+.walk .wShadow{transform-box:fill-box;transform-origin:50% 50%;animation:wShadow calc(var(--step)/2) ease-in-out infinite;animation-delay:var(--ph,0s)}
+.walk .bundle{transform-box:fill-box;transform-origin:50% 0;animation:bundleSway var(--step) ease-in-out infinite;animation-delay:var(--ph,0s)}
+@keyframes legSwing{0%{transform:translateY(0) rotate(23deg)}25%{transform:translateY(-3px) rotate(0deg)}50%{transform:translateY(0) rotate(-23deg)}75%{transform:translateY(-3px) rotate(0deg)}100%{transform:translateY(0) rotate(23deg)}}
+@keyframes armSwing{0%{transform:rotate(17deg)}50%{transform:rotate(-17deg)}100%{transform:rotate(17deg)}}
+@keyframes wBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.5px)}}
+@keyframes wShadow{0%,100%{transform:scaleX(1);opacity:.3}50%{transform:scaleX(.84);opacity:.22}}
+@keyframes bundleSway{0%,100%{transform:rotate(4deg)}50%{transform:rotate(-4deg)}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 #stageTag{
 position:absolute;top:8px;left:8px;z-index:6;padding:3px 10px;border-radius:999px;
@@ -256,7 +277,8 @@ input[type=range]{accent-color:#f5c542;min-height:36px}
 .reel{height:270px}
 }
 @media (prefers-reduced-motion:reduce){
-.charRow .ch,.cloudRide,.erupt,.spinWheel{animation:none}
+.cloudRide,.erupt,.spinWheel,.bgStrip,
+.walk .legF,.walk .legB,.walk .armF,.walk .armB,.walk .wBob,.walk .wShadow,.walk .bundle{animation:none}
 }
 </style>
 </head>
@@ -265,7 +287,7 @@ input[type=range]{accent-color:#f5c542;min-height:36px}
 <div id="marquee">
 <div>
 <div class="title">超悟空</div>
-<div class="sub">SUPER WUKONG By風火網路技術</div>
+<div class="sub">SUPER WUKONG ・ 風火網路技術</div>
 </div>
 <div id="toolbar">
 <select id="settingSel" aria-label="機台設定">
@@ -337,7 +359,7 @@ input[type=range]{accent-color:#f5c542;min-height:36px}
 <button class="tbtn" id="btnReset">重置機台</button>
 </div>
 <p class="note">音量 <input type="range" id="volRange" min="0" max="100" value="80" aria-label="音量"></p>
-<p class="note">鍵盤：空白鍵＝拉桿、Z / X / C＝左中右 STOP、B＝BET、M＝MAX BET。虛擬枚數展示版，無真實金錢交易。</p>
+<p class="note">進度（枚數、設定、數據、MT／BONUS 狀態與偏好）會自動保存於此瀏覽器，關閉重開自動接續；「重置機台」會清除存檔回到初始。鍵盤：空白鍵＝拉桿、Z / X / C＝左中右 STOP、B＝BET、M＝MAX BET。虛擬枚數展示版，無真實金錢交易。</p>
 <div class="closeRow"><button class="closeBtn" data-close="dataModal">關閉</button></div>
 </div>
 </div>
@@ -498,35 +520,161 @@ function volcanoSVG(){
   <g fill="#ff8c00"><circle cx="132" cy="20" r="7"/><circle cx="156" cy="10" r="9"/><circle cx="178" cy="22" r="6"/><circle cx="146" cy="30" r="5"/></g>
   <path d="M150 34q-6-22 8-32" stroke="#ffd24d" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`;
 }
-/* 舞台背景：砂漠 / 桂林 / 街並夕景 */
+/* 行進人物（面朝左原地走路）：完整腿腳、雙臂反向擺動、道具隨身 */
+function walkSVG(kind){
+  const P={
+    wukong:{robe:'#d8232a',robeD:'#a8131c',belt:'#f5c542',pants:'#ffe9bd',pantsD:'#e0c48f',shoe:'#8f0f16',shoeD:'#6b0a10',skin:'#f2c79b',w:17},
+    sanzang:{robe:'#f5b81e',robeD:'#d89a0e',belt:'#d8232a',pants:'#f7dcbc',pantsD:'#dfc096',shoe:'#7a3a1e',shoeD:'#5c2a12',skin:'#ffe3c2',w:16},
+    wujing:{robe:'#2456a6',robeD:'#183c74',belt:'#57d7ff',pants:'#173f5c',pantsD:'#102c42',shoe:'#10243f',shoeD:'#0a1829',skin:'#7ab648',w:18},
+    bajie:{robe:'#2e7d5b',robeD:'#1f5a40',belt:'#173f2e',pants:'#3a3a4a',pantsD:'#2a2a36',shoe:'#22222c',shoeD:'#16161e',skin:'#f7c3cf',w:21},
+  }[kind];
+  const leg=(cls,hx,pants,shoe)=>`<g class="${cls}">
+    <path d="M${hx-6} 94h13l-1.5 31h-10z" fill="${pants}"/>
+    <path d="M${hx-16} 130q0-6.5 8.5-6.5H${hx+7}V134H${hx-10}q-6 0-6-4z" fill="${shoe}"/>
+    <rect x="${hx-16}" y="131.5" width="23" height="2.6" rx="1.3" fill="rgba(255,255,255,.55)"/></g>`;
+  /* 手臂兩段式：面朝左行進，上臂往下後方、手肘尖端朝右後，前臂與手掌往左前方彎（擺臂 ±17° 也不反折） */
+  const arm=(cls,sx,robe,skin)=>`<g class="${cls}">
+    <path d="M${sx} 58L${sx+4} 78" stroke="${robe}" stroke-width="12" stroke-linecap="round"/>
+    <path d="M${sx+4} 78L${sx-8} 91" stroke="${robe}" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="${sx-10}" cy="93" r="6" fill="${skin}"/></g>`;
+  const propBack={
+    wukong:`<path d="M88 12L31 91" stroke="#b97a12" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="88" cy="12" r="6.5" fill="#f5c542"/><circle cx="31" cy="91" r="5" fill="#f5c542"/>`,
+    bajie:`<path d="M86 30L32 91" stroke="#8a5a2b" stroke-width="6" stroke-linecap="round"/>
+      <path d="M70 16h34M76 16v14M87 16v16M98 16v14" stroke="#9aa7b4" stroke-width="5" stroke-linecap="round"/>`,
+    wujing:`<path d="M6 50h88" stroke="#8a5a2b" stroke-width="5.5" stroke-linecap="round"/>
+      <g class="bundle"><path d="M14 50v12" stroke="#5c3416" stroke-width="3"/>
+      <path d="M2 74q0-13 12-13t12 13q0 11-12 11T2 74z" fill="#c94a3c"/><rect x="3" y="60" width="22" height="5" rx="2.5" fill="#8f2a1e"/></g>
+      <g class="bundle"><path d="M86 50v12" stroke="#5c3416" stroke-width="3"/>
+      <path d="M74 74q0-13 12-13t12 13q0 11-12 11T74 74z" fill="#e8862e"/><rect x="75" y="60" width="22" height="5" rx="2.5" fill="#a85a12"/></g>`,
+    sanzang:'',
+  }[kind];
+  const propFront=kind==='sanzang'
+    ?`<path d="M20 26v106" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="20" cy="19" r="9" fill="none" stroke="#f5c542" stroke-width="4"/>
+      <circle cx="20" cy="19" r="3" fill="#d8232a"/>`:'';
+  const head={
+    wukong:`<circle cx="68" cy="34" r="9.5" fill="#c97b4a"/><circle cx="68" cy="34" r="4.5" fill="#f2c79b"/>
+      <circle cx="47" cy="34" r="22" fill="${P.skin}"/>
+      <path d="M25 32a22 22 0 0 1 44 0l-7-4a17 13 0 0 0-30 0z" fill="#8a4a22"/>
+      <path d="M27 21q20-13 40 0l-3.5 7.5q-16.5-9-33 0z" fill="#f5c542" stroke="#b97a12" stroke-width="2"/>
+      <ellipse cx="37" cy="45" rx="10.5" ry="7.5" fill="#f7dcbc"/>`,
+    sanzang:`<circle cx="47" cy="34" r="22" fill="${P.skin}"/>
+      <path d="M26 25q21-17 42 0l-2 9.5q-19-11-38 0z" fill="#d8232a"/>
+      <rect x="41" y="7" width="12" height="14" rx="3" fill="#f5c542"/>`,
+    wujing:`<circle cx="47" cy="34" r="22" fill="${P.skin}"/>
+      <path d="M27 28q20-20 40 0-5-15-20-15T27 28z" fill="#173f2e"/><circle cx="47" cy="13" r="6.5" fill="#f5c542"/>
+      <path d="M33 50q14 9 28 0l-3.5 10q-10.5 5.5-21 0z" fill="#173f2e"/>`,
+    bajie:`<path d="M28 24q-13 2-11 18 11 3 15-8zM66 24q13 2 11 18-11 3-15-8z" fill="#f2a7b8"/>
+      <circle cx="47" cy="34" r="22" fill="${P.skin}"/>
+      <path d="M31 16q16-9 32 0l-3.5 7.5q-12.5-5.5-25 0z" fill="#173f2e"/>
+      <ellipse cx="34" cy="44" rx="11" ry="8" fill="#f28ba0" stroke="#c25a72" stroke-width="2"/>
+      <circle cx="30" cy="44" r="2.4" fill="#8f3a4e"/><circle cx="38.5" cy="44" r="2.4" fill="#8f3a4e"/>`,
+  }[kind];
+  const faceFx=kind==='bajie'
+    ?`<circle cx="36" cy="32" r="3" fill="#222"/><circle cx="49" cy="32" r="3" fill="#222"/>`
+    :`<circle cx="36" cy="33" r="3.1" fill="#222"/><circle cx="49" cy="33" r="3.1" fill="#222"/>
+      <path d="M26.5 38q-3.5 3 0 6" stroke="#c98a5a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M32 47.5q6 4 12.5 1" stroke="#7a3a1e" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
+  const sash=kind==='sanzang'
+    ?`<path d="M${50-P.w+3} 60l${2*P.w-4} 38M${50+P.w-3} 60l-${2*P.w-4} 38" stroke="#d8232a" stroke-width="6.5"/>`:'';
+  return `<svg class="walk" viewBox="0 0 100 142" aria-hidden="true">
+    <ellipse class="wShadow" cx="50" cy="137.5" rx="27" ry="5" fill="#000"/>
+    <g class="wBob">
+      ${propBack}
+      ${leg('legB',57,P.pantsD,P.shoeD)}
+      ${arm('armB',60,P.robeD,P.skin)}
+      <path d="M${50-P.w} 56q${P.w}-6 ${2*P.w} 0l6 44q-${P.w+6} 6 -${2*P.w+12} 0z" fill="${P.robe}"/>
+      ${sash}
+      <path d="M40 55l10 12 10-12" stroke="${P.belt}" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <rect x="${50-P.w-2}" y="76" width="${2*P.w+4}" height="8.5" rx="4" fill="${P.belt}"/>
+      ${head}${faceFx}
+      ${leg('legF',44,P.pants,P.shoe)}
+      ${arm('armF',40,P.robeD,P.skin)}
+      ${propFront}
+    </g></svg>`;
+}
+/* 舞台背景：天空靜態 + 遠/中/近三層視差持續往右捲動（無縫循環圖磚） */
+function bgLayer(dur,inner){
+  const tile=`<div class="bgTile"><svg viewBox="0 0 800 450" preserveAspectRatio="none" aria-hidden="true">${inner}</svg></div>`;
+  return `<div class="bgLayer"><div class="bgStrip" style="--dur:${dur}s">${tile}${tile}</div></div>`;
+}
 function stageBG(stage){
-  if(stage==='guilin')return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
-    <defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad7ff"/><stop offset="1" stop-color="#dff6e8"/></linearGradient></defs>
-    <rect width="800" height="450" fill="url(#skyG)"/><circle cx="680" cy="70" r="38" fill="#fff3b0"/>
-    <g fill="#2e7d5b"><path d="M60 340q10-190 70-210 60 20 66 210z"/><path d="M240 340q6-240 76-268 70 28 74 268z"/>
-    <path d="M470 340q8-200 66-224 58 24 62 224z"/><path d="M640 340q6-160 56-180 50 20 54 180z"/></g>
-    <g fill="#37a06b" opacity=".8"><path d="M150 340q8-140 52-156 44 16 48 156z"/><path d="M560 340q6-130 46-146 40 16 42 146z"/></g>
-    <rect y="340" width="800" height="110" fill="#3aa6c9"/>
-    <g stroke="#dff6ff" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M60 376h120M300 398h160M560 374h150M160 422h200"/></g>
-    <path d="M0 356q200-16 400 0t400 0v94H0z" fill="#2e8ab0" opacity=".55"/></svg>`;
-  if(stage==='street')return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
-    <defs><linearGradient id="skyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1c5c"/><stop offset=".55" stop-color="#c94a3c"/><stop offset="1" stop-color="#ffb03a"/></linearGradient></defs>
-    <rect width="800" height="450" fill="url(#skyS)"/><circle cx="400" cy="300" r="72" fill="#ffd24d"/>
-    <g fill="#2a1230"><rect x="0" y="190" width="110" height="190"/><rect x="120" y="140" width="90" height="240"/>
-    <rect x="590" y="150" width="95" height="230"/><rect x="695" y="205" width="105" height="175"/>
-    <path d="M215 380l40-120 40 120zM505 380l40-120 40 120z"/></g>
-    <g fill="#ffdf8a">${Array.from({length:26},(_,i)=>`<rect x="${20+(i*97)%760}" y="${180+(i*53)%170}" width="13" height="17"/>`).join('')}</g>
-    <rect y="380" width="800" height="70" fill="#1c0a20"/>
-    <g stroke="#ffb03a" stroke-width="4" stroke-linecap="round"><path d="M60 404h90M330 420h140M620 404h110"/></g></svg>`;
-  return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
-    <defs><linearGradient id="skyD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57b7ff"/><stop offset="1" stop-color="#ffe9bd"/></linearGradient></defs>
+  if(stage==='guilin'){
+    const sky=`<defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad7ff"/><stop offset="1" stop-color="#dff6e8"/></linearGradient></defs>
+      <rect width="800" height="450" fill="url(#skyG)"/><circle cx="680" cy="70" r="38" fill="#fff3b0"/>
+      <g fill="#fff" opacity=".85"><ellipse cx="170" cy="74" rx="62" ry="17"/><ellipse cx="215" cy="60" rx="42" ry="15"/>
+      <ellipse cx="500" cy="52" rx="52" ry="14"/></g>`;
+    const far=`<g fill="#8fc7a8">
+      <path d="M40 354q14-170 64-196 50 26 60 196z"/><path d="M250 354q10-222 70-252 60 30 66 252z"/>
+      <path d="M480 354q12-182 62-208 50 26 58 208z"/><path d="M660 354q8-142 48-164 40 22 44 164z"/></g>`;
+    const mid=`<g fill="#2e7d5b">
+      <path d="M110 362q10-152 58-178 48 26 54 178z"/><path d="M552 362q12-192 66-218 54 26 60 218z"/></g>
+      <rect y="346" width="800" height="104" fill="#3aa6c9"/>
+      <g stroke="#dff6ff" stroke-width="5" stroke-linecap="round" opacity=".75">
+      <path d="M50 368h110M300 386h150M570 366h140M150 406h190M520 404h160"/></g>
+      <g><path d="M338 378v-26" stroke="#5c3416" stroke-width="6" stroke-linecap="round"/>
+      <path d="M312 356l26-40 26 40zM318 336l20-32 20 32z" fill="#1e6b2e"/>
+      <path d="M468 382v-22" stroke="#5c3416" stroke-width="6" stroke-linecap="round"/>
+      <path d="M446 362l22-34 22 34z" fill="#1e6b2e"/></g>`;
+    const near=`<path d="M0 400q100-16 200 0t200 0t200 0t200 0v50H0z" fill="#2e8a4c"/>
+      <path d="M0 426q200-10 400 0t400 0v24H0z" fill="#c9a06b" opacity=".9"/>
+      <g stroke="#1e6b2e" stroke-width="4" stroke-linecap="round">
+      <path d="M90 410l-6-14M96 410v-16M102 410l7-13M380 404l-6-14M386 404v-16M392 404l7-13M660 412l-6-14M666 412v-16M672 412l7-13"/></g>
+      <g fill="#9aa7b4"><ellipse cx="220" cy="416" rx="15" ry="7"/><ellipse cx="540" cy="410" rx="12" ry="6"/><ellipse cx="740" cy="420" rx="16" ry="7"/></g>
+      <g fill="#a87f4e"><ellipse cx="140" cy="438" rx="20" ry="4.5"/><ellipse cx="430" cy="434" rx="24" ry="4.5"/><ellipse cx="700" cy="440" rx="20" ry="4.5"/></g>`;
+    return `<div class="bgSky"><svg viewBox="0 0 800 450" preserveAspectRatio="none" aria-hidden="true">${sky}</svg></div>`
+      +bgLayer(26,far)+bgLayer(13,mid)+bgLayer(6.5,near);
+  }
+  if(stage==='street'){
+    const win=(x0,y0,cols,rows,dx,dy,op)=>Array.from({length:cols*rows},(_,i)=>
+      `<rect x="${x0+(i%cols)*dx}" y="${y0+Math.floor(i/cols)*dy}" width="13" height="17" opacity="${op}"/>`).join('');
+    const sky=`<defs><linearGradient id="skyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1c5c"/><stop offset=".55" stop-color="#c94a3c"/><stop offset="1" stop-color="#ffb03a"/></linearGradient></defs>
+      <rect width="800" height="450" fill="url(#skyS)"/><circle cx="400" cy="298" r="70" fill="#ffd24d"/>
+      <g stroke="#2a1230" stroke-width="4" fill="none" stroke-linecap="round">
+      <path d="M150 96q10-10 20 0 10-10 20 0M600 76q9-9 18 0 9-9 18 0"/></g>`;
+    const far=`<g fill="#4a2450">
+      <rect x="20" y="170" width="92" height="220"/><rect x="150" y="118" width="72" height="272"/>
+      <rect x="298" y="192" width="102" height="198"/><rect x="468" y="138" width="78" height="252"/>
+      <rect x="618" y="180" width="98" height="210"/></g>
+      <g fill="#ffd9a0">${win(36,192,3,5,26,38,.5)}${win(164,142,2,6,30,40,.5)}${win(482,162,2,5,32,42,.5)}${win(634,204,3,4,28,42,.5)}</g>`;
+    const mid=`<g fill="#24102e">
+      <rect x="56" y="212" width="112" height="182"/><rect x="228" y="162" width="86" height="232"/>
+      <rect x="368" y="238" width="78" height="156"/><rect x="536" y="192" width="98" height="202"/>
+      <rect x="696" y="226" width="86" height="168"/></g>
+      <g fill="#180a20"><path d="M352 240h110l-16-24h-78z"/><path d="M364 208h86l-13-20h-60z"/><path d="M378 180h58l-10-17h-38z"/></g>
+      <g fill="#ffdf8a">${win(74,234,3,4,32,40,.95)}${win(244,186,2,5,36,42,.95)}${win(554,216,3,4,30,42,.95)}${win(712,248,2,3,36,42,.95)}</g>
+      <g><path d="M192 394v-96" stroke="#180a20" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="192" cy="288" r="15" fill="#ff6a3c"/><circle cx="192" cy="288" r="22" fill="#ff8c00" opacity=".3"/>
+      <path d="M656 394v-96" stroke="#180a20" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="656" cy="288" r="15" fill="#ff6a3c"/><circle cx="656" cy="288" r="22" fill="#ff8c00" opacity=".3"/></g>`;
+    const near=`<path d="M0 394q200-8 400 0t400 0v56H0z" fill="#170818"/>
+      <path d="M0 396q200-8 400 0t400 0" stroke="#ffb03a" stroke-width="4" fill="none" opacity=".8"/>
+      <g fill="#ffb03a" opacity=".85"><rect x="60" y="424" width="56" height="7" rx="3.5"/><rect x="260" y="424" width="56" height="7" rx="3.5"/>
+      <rect x="460" y="424" width="56" height="7" rx="3.5"/><rect x="660" y="424" width="56" height="7" rx="3.5"/></g>
+      <ellipse cx="380" cy="410" rx="17" ry="5.5" fill="#2a1230"/><ellipse cx="730" cy="408" rx="14" ry="5" fill="#2a1230"/>`;
+    return `<div class="bgSky"><svg viewBox="0 0 800 450" preserveAspectRatio="none" aria-hidden="true">${sky}</svg></div>`
+      +bgLayer(20,far)+bgLayer(10,mid)+bgLayer(5.6,near);
+  }
+  const cactus=(x,y,s)=>`<g stroke="#2e7d32" stroke-width="${12*s}" stroke-linecap="round" fill="none">
+    <path d="M${x} ${y}v${-92*s}M${x} ${y-44*s}q${-32*s} ${2*s} ${-32*s} ${-32*s}M${x} ${y-62*s}q${32*s} ${2*s} ${32*s} ${-32*s}"/></g>`;
+  const sky=`<defs><linearGradient id="skyD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57b7ff"/><stop offset="1" stop-color="#ffe9bd"/></linearGradient></defs>
     <rect width="800" height="450" fill="url(#skyD)"/><circle cx="110" cy="76" r="42" fill="#fff3b0"/>
-    <path d="M0 300q220-90 440-30t360-10v190H0z" fill="#e8b86b"/>
-    <path d="M0 356q260-70 520-18t280 6v106H0z" fill="#d89a44"/>
-    <g stroke="#2e7d32" stroke-width="13" stroke-linecap="round" fill="none">
-      <path d="M676 356V262M676 300q-34 2-34-34M676 282q34 2 34-34"/></g>
-    <g stroke="#2e7d32" stroke-width="10" stroke-linecap="round" fill="none"><path d="M96 386v-62M96 352q-26 2-26-26"/></g>
-    <path d="M470 250l34-66 34 66z" fill="#b97a44"/><path d="M520 262l26-48 26 48z" fill="#a86838"/></svg>`;
+    <g fill="#fff" opacity=".85"><ellipse cx="420" cy="66" rx="66" ry="17"/><ellipse cx="468" cy="52" rx="44" ry="15"/>
+    <ellipse cx="700" cy="104" rx="54" ry="14"/></g>`;
+  const far=`<path d="M120 302l58-88 58 88z" fill="#dfa95e"/><path d="M556 314l46-68 46 68z" fill="#dfa95e"/>
+    <path d="M0 322q200-84 400 0t400 0v128H0z" fill="#eec27f"/>`;
+  const mid=`<path d="M0 364q200-56 400 0t400 0v86H0z" fill="#d89a44"/>
+    ${cactus(132,378,1)}${cactus(458,366,.78)}${cactus(706,382,1.12)}
+    <g fill="#b97a44"><ellipse cx="272" cy="376" rx="26" ry="12"/><ellipse cx="596" cy="384" rx="20" ry="10"/></g>`;
+  const near=`<path d="M0 394q100-16 200 0t200 0t200 0t200 0v56H0z" fill="#c9822e"/>
+    <g fill="#a8681e"><ellipse cx="110" cy="416" rx="17" ry="6"/><ellipse cx="330" cy="428" rx="21" ry="6.5"/>
+    <ellipse cx="560" cy="414" rx="15" ry="5.5"/><ellipse cx="730" cy="430" rx="19" ry="6"/></g>
+    <g fill="#e0aa54"><ellipse cx="210" cy="438" rx="24" ry="5"/><ellipse cx="470" cy="440" rx="27" ry="5"/><ellipse cx="660" cy="438" rx="22" ry="5"/></g>
+    <g stroke="#8a6a1e" stroke-width="4" stroke-linecap="round">
+    <path d="M180 408l-6-13M186 408v-15M192 408l7-12M640 406l-6-13M646 406v-15M652 406l7-12"/></g>`;
+  return `<div class="bgSky"><svg viewBox="0 0 800 450" preserveAspectRatio="none" aria-hidden="true">${sky}</svg></div>`
+    +bgLayer(26,far)+bgLayer(13,mid)+bgLayer(6.5,near);
 }
 
 /* ---------- WebAudio 合成音效 / 原創 BGM ---------- */
@@ -621,7 +769,7 @@ const AudioSys={
 const G={
   setting:1,credit:1000,bet:0,payout:0,phase:'idle', /* idle|spinning|settling */
   mode:'normal', /* normal|pending|bigSmall|jac|regSmall */
-  auto:false,fast:false,showMt:false,
+  auto:false,autoArmed:true,fast:false,showMt:false,
   totalG:0,totalBet:0,totalOut:0,bigCount:0,regCount:0,superCount:0,
   sinceBig:0,mtDet:0,mtNormal:false,
   pending:null, /* {type:'big'|'reg',super,rtLeft,alignReady,carry} */
@@ -631,6 +779,128 @@ const G={
   battle:null,closeupIdx:0,forceFlag:null,forceSuper:null,
   spin:null,
 };
+/* ---------- 進度保存（localStorage） ----------
+只在 phase==='idle'（每局完整結算後／投幣／設定與偏好變更）寫入；
+轉輪旋轉或払出中途關閉時，恢復的是上一局結算完成的狀態，
+不會卡在半局、也不會重複払出。儲存被封鎖時靜默略過，遊戲照常。 */
+const SAVE_KEY='chao-wu-kong-save-v1';
+const PREFS_KEY='chao-wu-kong-prefs-v1'; /* 設定/偏好獨立保存，旋轉中變更也不遺失 */
+function prefsObj(){
+  return{setting:G.setting,fast:G.fast,auto:G.auto,showMt:G.showMt,
+    sound:AudioSys.enabled,vol:AudioSys.vol};
+}
+function savePrefs(){
+  try{localStorage.setItem(PREFS_KEY,JSON.stringify({v:1,...prefsObj()}));}catch(e){}
+}
+function saveGame(){
+  if(G.phase!=='idle')return;
+  try{
+    localStorage.setItem(SAVE_KEY,JSON.stringify({
+      v:1,savedAt:Date.now(),
+      setting:G.setting,credit:G.credit,bet:G.bet,payout:G.payout,
+      mode:G.mode,pending:G.pending,bonus:G.bonus,jac:G.jac,battle:G.battle,
+      replayNext:G.replayNext,closeupIdx:G.closeupIdx,winLampOn:!!G.winLampOn,
+      totalG:G.totalG,totalBet:G.totalBet,totalOut:G.totalOut,
+      bigCount:G.bigCount,regCount:G.regCount,superCount:G.superCount,
+      sinceBig:G.sinceBig,mtDet:G.mtDet,mtNormal:G.mtNormal,
+      prefs:prefsObj(),
+    }));
+  }catch(e){/* file://／無痕／被封鎖：不保存，照常遊玩 */}
+  savePrefs();
+}
+function clearSave(){
+  try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+  try{localStorage.removeItem(PREFS_KEY);}catch(e){}
+}
+const _int=(v,def,min,max)=>{
+  v=Math.floor(Number(v));
+  return Number.isFinite(v)?clamp(v,min,max):def;
+};
+function _sanPending(p){
+  if(!p||(p.type!=='big'&&p.type!=='reg'))return null;
+  return{type:p.type,super:!!p.super,rtLeft:_int(p.rtLeft,0,0,P.rtMax),
+    alignReady:!!p.alignReady,carry:_int(p.carry,0,0,100000)};
+}
+function _sanBonus(b){
+  if(!b||(b.type!=='big'&&b.type!=='reg'))return null;
+  return{type:b.type,super:!!b.super,gamesLeft:_int(b.gamesLeft,0,0,30),
+    jacIn:_int(b.jacIn,0,0,3),jacMax:b.jacMax===1?1:3,
+    gain:_int(b.gain,0,-100000,100000),uwanose:_int(b.uwanose,0,0,100000),
+    carry:_int(b.carry,0,0,100000)};
+}
+function _sanJac(j){
+  if(!j)return null;
+  return{gamesLeft:_int(j.gamesLeft,0,0,12),wins:_int(j.wins,0,0,8)};
+}
+function _sanBattle(b){
+  if(!b||!ENEMIES.includes(b.enemy))return null;
+  return{enemy:b.enemy,hp:_int(b.hp,100,0,100),turns:_int(b.turns,0,0,5),win:!!b.win};
+}
+function applyPrefs(pf){
+  if(!pf||typeof pf!=='object')return;
+  if(pf.setting!==undefined)G.setting=_int(pf.setting,G.setting,1,6);
+  G.fast=!!pf.fast;
+  G.auto=!!pf.auto;
+  G.autoArmed=!G.auto; /* AUTO 還原為開啟，首次觸碰畫面後才接續遊玩 */
+  G.showMt=!!pf.showMt;
+  AudioSys.enabled=pf.sound!==false;
+  AudioSys.vol=clamp(Number(pf.vol),0,1);
+  if(!Number.isFinite(AudioSys.vol))AudioSys.vol=.8;
+}
+function loadPrefs(){
+  try{
+    const p=JSON.parse(localStorage.getItem(PREFS_KEY)||'null');
+    if(p&&p.v===1){applyPrefs(p);return true;}
+  }catch(e){}
+  return false;
+}
+/* 回傳 'full'（有進度存檔）／'prefs'（只有偏好）／false（無存檔） */
+function loadSave(){
+  let raw=null;
+  try{raw=localStorage.getItem(SAVE_KEY);}catch(e){raw=null;}
+  let s=null;
+  if(raw){try{s=JSON.parse(raw);}catch(e){s=null;}}
+  if(!s||s.v!==1)return loadPrefs()?'prefs':false;
+  G.setting=_int(s.setting,1,1,6);
+  G.credit=_int(s.credit,1000,0,9999999);
+  G.payout=_int(s.payout,0,0,9999999);
+  G.totalG=_int(s.totalG,0,0,99999999);
+  G.totalBet=_int(s.totalBet,0,0,999999999);
+  G.totalOut=_int(s.totalOut,0,0,999999999);
+  G.bigCount=_int(s.bigCount,0,0,999999);
+  G.regCount=_int(s.regCount,0,0,999999);
+  G.superCount=_int(s.superCount,0,0,999999);
+  G.sinceBig=_int(s.sinceBig,0,0,99999999);
+  G.mtDet=_int(s.mtDet,0,0,100000);
+  G.mtNormal=!!s.mtNormal&&G.mtDet===0;
+  G.pending=_sanPending(s.pending);
+  G.bonus=_sanBonus(s.bonus);
+  G.jac=_sanJac(s.jac);
+  G.battle=_sanBattle(s.battle);
+  G.closeupIdx=_int(s.closeupIdx,0,0,4);
+  G.winLampOn=!!s.winLampOn;
+  /* 模式與附屬狀態必須一致，否則退回通常時（枚數與數據保留） */
+  const m=s.mode;
+  if(m==='pending'&&G.pending){G.mode='pending';G.bonus=null;G.jac=null;}
+  else if((m==='bigSmall'||m==='regSmall')&&G.bonus){G.mode=m;G.pending=null;G.jac=null;}
+  else if(m==='jac'&&G.bonus&&G.jac){G.mode='jac';G.pending=null;}
+  else{G.mode='normal';G.pending=null;G.bonus=null;G.jac=null;G.winLampOn=false;}
+  G.bet=_int(s.bet,0,0,maxBet());
+  G.replayNext=!!s.replayNext&&G.bet>0;
+  G.betPaid=G.bet>0;
+  G.phase='idle';G.spin=null;
+  applyPrefs(s.prefs);
+  loadPrefs(); /* 偏好獨立保存為準（旋轉中變更的也算） */
+  return 'full';
+}
+function syncPrefUI(){
+  $('settingSel').value=String(G.setting);
+  $('btnAuto').classList.toggle('on',G.auto);
+  $('btnSpeed').classList.toggle('on',G.fast);
+  $('btnSound').classList.toggle('on',AudioSys.enabled);
+  $('volRange').value=Math.round(AudioSys.vol*100);
+  $('btnMtShow').textContent='MT殘G：'+(G.showMt?'顯示':'隱藏');
+}
 function stageOf(){
   if(G.mode==='bigSmall'||G.mode==='jac')return G.bonus&&G.bonus.super?'street':'desert';
   if(G.mtDet>0)return 'street';
@@ -820,13 +1090,21 @@ function blackoutFx(ms){
   $('blackout').style.opacity=1;
   setTimeout(()=>{$('blackout').style.opacity=0;},ms||650);
 }
+let _bgStage=null,_charsBuilt=false;
 function renderStage(){
   const st=stageOf();
-  $('lcdBg').innerHTML=stageBG(st);
+  /* 背景/人物只在舞台切換時重建，避免捲動與步態被 UI 更新重置跳格 */
+  if(st!==_bgStage){_bgStage=st;$('lcdBg').innerHTML=stageBG(st);}
   $('stageTag').textContent=STAGE_NAME[st]+(G.mtDet>0?'・MONKEY TIME':G.mtNormal?'・通常MT':'');
   $('stateTag').textContent=stateName();
-  const chars=['wukong','sanzang','wujing','bajie'];
-  $('lcdChars').innerHTML=`<div class="charRow">${chars.map(c=>`<div class="ch">${charSVG(c)}</div>`).join('')}</div>`;
+  if(!_charsBuilt){
+    _charsBuilt=true;
+    /* 面朝左行進：悟空在最左領隊，依序三藏、悟淨、八戒；步態相位錯開 */
+    const chars=[['wukong','0s'],['sanzang','-.17s'],['wujing','-.34s'],['bajie','-.5s']];
+    $('lcdChars').innerHTML=`<div class="charRow" id="charRow">${chars.map(([c,ph])=>
+      `<div class="ch" style="--ph:${ph}">${walkSVG(c)}</div>`).join('')}</div>`;
+  }
+  $('charRow').classList.toggle('hurry',st==='street');
   $('winLamp').classList.toggle('on',!!(G.mode==='pending'&&G.pending.alignReady)||!!G.winLampOn);
   $('reelCabinet').classList.toggle('superGlow',!!(G.bonus&&G.bonus.super&&(G.mode==='bigSmall'||G.mode==='jac')));
 }
@@ -1089,7 +1367,7 @@ function highlightWin(lineIdx,centers){
 /* ---------- 投幣 / 拉桿 ---------- */
 function addCoin(){
   AudioSys.init();G.credit+=1000;AudioSys.coin();
-  setBanner('開分 +1000枚','CREDIT '+G.credit,1600);updateUI();
+  setBanner('開分 +1000枚','CREDIT '+G.credit,1600);updateUI();saveGame();
 }
 function pressBet(n){
   AudioSys.init();
@@ -1098,7 +1376,7 @@ function pressBet(n){
   const need=target-G.bet;
   if(need<=0)return;
   if(G.credit<need){setBanner('枚數不足！','請按「開分 +1000」補充',2000);AudioSys.miss();return;}
-  G.credit-=need;G.bet=target;G.betPaid=true;AudioSys.coin();updateUI();
+  G.credit-=need;G.bet=target;G.betPaid=true;AudioSys.coin();updateUI();saveGame();
 }
 function pressLever(){
   AudioSys.init();
@@ -1415,6 +1693,7 @@ function settle(){
     setNaviUI(null);
     AudioSys.setBgm(bgmForMode());
     updateUI();
+    saveGame(); /* 每局完整結算後保存 */
   };
   if(payout>0){
     G.payout=0;updateUI();
@@ -1451,7 +1730,7 @@ function endBonus(){
 
 /* ---------- AUTO 遊玩 ---------- */
 setInterval(()=>{
-if(!G.auto)return;
+if(!G.auto||!G.autoArmed)return;
 if(G.phase==='idle'){
 if(!G.replayNext&&G.bet===0&&G.credit<maxBet())addCoin();
 pressLever();
@@ -1533,6 +1812,8 @@ $('rulesBody').innerHTML=`
 <p>BONUS成立時3/4突入演出用RT（最大5G，RT中不抽BONUS、BONUS圖案不連線；櫻桃／西瓜／槓龜成立強制解除），結束後瞄準BONUS圖案連線（1枚掛け連線有爆發特效）。演出種類：筋斗雲（雲色對應小役）、小角色（仙人／龍＝BONUS確定）、輪盤（阿彌陀如來＝確定、閻魔大王＝槓龜）、葫蘆（吸入圖案）、角色特寫（八戒→沙悟淨→三藏→悟空順序發展）、芭蕉扇（火焰4種、變身おさる）、戰鬥（金角／銀角／牛魔王，最大5G連續，打倒＝確定）、WIN燈、全消燈。</p>
 <h3>展示版推定項目</h3>
 <p class="note">JAC遊戲結構（12G／8回入賞）、上乘抽選發生率、舞台別超BIG突入係數、？導航發生率、演出發生率為依攻略與解析平均值（超BIG約666枚／通常BIG約370枚／MT平均繼續G數／出玉率）調校的推定值。圖形為原創SVG、聲音為WebAudio原創合成，未使用原廠圖檔與原曲旋律。虛擬枚數展示，無真實金錢交易。</p>
+<h3>進度保存</h3>
+<p>枚數、設定（1～6）、數據統計、舞台／MONKEY TIME／BONUS 進行狀態與音效、加速等偏好，會在每局結算後自動保存於瀏覽器（localStorage），關閉重開自動接續上次進度。旋轉中途關閉會回到該局開始前的狀態；AUTO 若為開啟狀態，重開後於首次觸碰畫面後接續。數據面板的「重置機台」會清除存檔並回到初始狀態。瀏覽器封鎖儲存（如無痕模式）時遊戲照常可玩，只是無法保存。</p>
 <div class="closeRow"><button class="closeBtn" data-close="rulesModal">關閉</button></div>`;
 bindCloseBtns();
 }
@@ -1644,10 +1925,14 @@ replayDenom:+(normalG/replay).toFixed(2),bellDenom:+(normalG/bell).toFixed(2)};
 
 /* ---------- 事件綁定 / 初始化 ---------- */
 function resetGame(){
-Object.assign(G,{credit:1000,bet:0,payout:0,phase:'idle',mode:'normal',
+clearSave(); /* 重置同時清除存檔，回到初始狀態 */
+Object.assign(G,{setting:1,credit:1000,bet:0,payout:0,phase:'idle',mode:'normal',
+auto:false,autoArmed:true,fast:false,showMt:false,
 totalG:0,totalBet:0,totalOut:0,bigCount:0,regCount:0,superCount:0,
 sinceBig:0,mtDet:0,mtNormal:false,pending:null,bonus:null,jac:null,
 replayNext:false,battle:null,closeupIdx:0,winLampOn:false,spin:null});
+AudioSys.setEnabled(true);AudioSys.setVol(.8);
+syncPrefUI();
 setFx('');setBanner('超悟空 出發！','MAX BET → 拉桿，踏上取經之旅！',2600);
 setNaviUI(null);updateUI();AudioSys.setBgm('normal');
 }
@@ -1661,24 +1946,25 @@ $('btnMax').onclick=()=>pressBet(3);
 $('btnLever').onclick=pressLever;
 for(let r=0;r<3;r++)$('stop'+r).onclick=()=>{AudioSys.init();pressStop(r);};
 $('settingSel').onchange=e=>{G.setting=+e.target.value;
-setBanner('機台設定 '+G.setting,'BIG 1/'+SETTINGS[G.setting-1].big+'・出玉率 '+SETTINGS[G.setting-1].rtp+'%',2000);};
+setBanner('機台設定 '+G.setting,'BIG 1/'+SETTINGS[G.setting-1].big+'・出玉率 '+SETTINGS[G.setting-1].rtp+'%',2000);savePrefs();};
 $('btnAuto').onclick=e=>{AudioSys.init();G.auto=!G.auto;
 e.currentTarget.classList.toggle('on',G.auto);
-setBanner(G.auto?'AUTO 遊玩開始':'AUTO 停止','',1400);};
-$('btnSpeed').onclick=e=>{G.fast=!G.fast;e.currentTarget.classList.toggle('on',G.fast);};
+G.autoArmed=true;setBanner(G.auto?'AUTO 遊玩開始':'AUTO 停止','',1400);savePrefs();};
+$('btnSpeed').onclick=e=>{G.fast=!G.fast;e.currentTarget.classList.toggle('on',G.fast);savePrefs();};
 $('btnSound').onclick=e=>{AudioSys.init();AudioSys.setEnabled(!AudioSys.enabled);
-e.currentTarget.classList.toggle('on',AudioSys.enabled);};
+e.currentTarget.classList.toggle('on',AudioSys.enabled);savePrefs();};
 $('btnData').onclick=()=>{renderStats();$('dataModal').classList.add('open');};
 $('btnRules').onclick=()=>{renderRules();$('rulesModal').classList.add('open');};
 $('btnMtShow').onclick=e=>{G.showMt=!G.showMt;
-e.currentTarget.textContent='MT殘G：'+(G.showMt?'顯示':'隱藏');renderStats();updateUI();};
+e.currentTarget.textContent='MT殘G：'+(G.showMt?'顯示':'隱藏');renderStats();updateUI();savePrefs();};
 $('btnReset').onclick=()=>{resetGame();renderStats();};
-$('volRange').oninput=e=>AudioSys.setVol(e.target.value/100);
+$('volRange').oninput=e=>{AudioSys.setVol(e.target.value/100);savePrefs();};
 document.querySelectorAll('.modalBg').forEach(m=>{
 m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');});
 });
 bindCloseBtns();
 document.addEventListener('keydown',e=>{
+G.autoArmed=true;
 if(e.repeat)return;
 if(e.code==='Space'){e.preventDefault();pressLever();}
 else if(e.key==='z'||e.key==='Z')pressStop(0);
@@ -1687,19 +1973,31 @@ else if(e.key==='c'||e.key==='C')pressStop(2);
 else if(e.key==='b'||e.key==='B')pressBet(1);
 else if(e.key==='m'||e.key==='M')pressBet(3);
 });
-document.addEventListener('pointerdown',()=>AudioSys.init(),{once:true});
-resetGame();
+document.addEventListener('pointerdown',()=>{AudioSys.init();G.autoArmed=true;},{once:true});
+const _loaded=loadSave();
+if(_loaded==='full'){
+syncPrefUI();
+if(G.mode==='bigSmall'&&G.bonus&&G.bonus.super)
+setFx(`<div class="volcano erupt">${volcanoSVG()}</div>`);
+setBanner('繼續上次進度',stateName()+'・CREDIT '+G.credit,2600);
+setNaviUI(null);updateUI();AudioSys.setBgm(bgmForMode());
+}else if(_loaded==='prefs'){
+syncPrefUI();
+setBanner('超悟空 出發！','MAX BET → 拉桿，踏上取經之旅！',2600);
+setNaviUI(null);updateUI();AudioSys.setBgm('normal');
+}else resetGame();
 /* 測試鉤子（驗證稀有流程用） */
 window.__WK__={
-state:()=>({mode:G.mode,phase:G.phase,credit:G.credit,bet:G.bet,totalG:G.totalG,
+state:()=>({mode:G.mode,phase:G.phase,credit:G.credit,bet:G.bet,totalG:G.totalG,setting:G.setting,fast:G.fast,auto:G.auto,
 bigCount:G.bigCount,regCount:G.regCount,superCount:G.superCount,
 mtDet:G.mtDet,mtNormal:G.mtNormal,sinceBig:G.sinceBig,
 pending:G.pending,bonus:G.bonus,jac:G.jac,lastFlag:G.lastFlag,lastResult:G.lastResult}),
 force:f=>{G.forceFlag=f;},
 lever:pressLever,stop:pressStop,bet:pressBet,coin:addCoin,
-setAuto:on=>{G.auto=!!on;$('btnAuto').classList.toggle('on',G.auto);},
-setFast:on=>{G.fast=!!on;$('btnSpeed').classList.toggle('on',G.fast);},
-setSetting:n=>{G.setting=n;$('settingSel').value=String(n);},
+setAuto:on=>{G.auto=!!on;G.autoArmed=true;$('btnAuto').classList.toggle('on',G.auto);savePrefs();},
+setFast:on=>{G.fast=!!on;$('btnSpeed').classList.toggle('on',G.fast);savePrefs();},
+setSetting:n=>{G.setting=n;$('settingSel').value=String(n);savePrefs();},
+save:()=>{try{return localStorage.getItem(SAVE_KEY);}catch(e){return null;}},
 simulate,
 };
 }
