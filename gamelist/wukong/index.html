@@ -1,0 +1,1709 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>風火網路技術-超悟空</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+--gold:#f5c542;--gold2:#ffdf8a;--red:#d8232a;--red2:#8f0f16;--ink:#fff7e6;
+--panel:#1b0f14;--panel2:#2a1218;--line:#6b3a1e;--cyan:#57d7ff;--green:#37d67a;
+--bottombar:74px;
+}
+html,body{height:100%}
+body{
+margin:0;background:#0d0508;color:var(--ink);
+font-family:"Hiragino Maru Gothic ProN","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+overflow:hidden;
+background-image:radial-gradient(1200px 600px at 50% -10%,#4a1220 0%,#0d0508 60%);
+}
+button{font-family:inherit;cursor:pointer;border:none;color:inherit}
+button:disabled{opacity:.45;cursor:default}
+#app{
+height:100dvh;max-width:720px;margin:0 auto;display:flex;flex-direction:column;
+padding:6px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));
+gap:6px;
+}
+/* ---------- marquee / toolbar ---------- */
+#marquee{
+display:flex;align-items:center;gap:8px;flex:0 0 auto;
+background:linear-gradient(180deg,#7a0d14,#4a060c);
+border:2px solid var(--gold);border-radius:14px;padding:5px 10px;
+box-shadow:0 0 18px rgba(245,197,66,.35),inset 0 0 22px rgba(0,0,0,.55);
+}
+#marquee .title{
+font-size:clamp(24px,6.5vw,36px);font-weight:900;letter-spacing:.14em;line-height:1.05;
+color:#ffdf8a;text-shadow:0 2px 0 #5c0a0e,0 0 14px rgba(245,197,66,.65);
+white-space:nowrap;
+}
+#marquee .sub{font-size:10px;letter-spacing:.28em;color:#ffd9a0;white-space:nowrap}
+@media (max-width:560px){#marquee .sub{display:none}.tbtn{min-width:40px;padding:4px 6px;font-size:12px}}
+#toolbar{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tbtn{
+min-height:36px;min-width:44px;padding:4px 9px;border-radius:9px;font-size:13px;font-weight:700;
+background:linear-gradient(180deg,#3a1c22,#211016);border:1px solid #8a5a2b;color:#ffe9bd;
+}
+.tbtn.on{background:linear-gradient(180deg,#ffb03a,#e06a00);color:#2a0d00;border-color:#ffe2a0}
+.tbtn:active{transform:translateY(1px)}
+#settingSel{
+min-height:36px;border-radius:9px;background:#211016;color:#ffe9bd;border:1px solid #8a5a2b;
+font-size:13px;font-weight:700;padding:2px 4px;font-family:inherit;
+}
+/* ---------- LCD ---------- */
+#lcdWrap{flex:1 1 auto;min-height:120px;display:flex}
+#lcd{
+position:relative;flex:1;border-radius:16px;overflow:hidden;
+border:3px solid #3a2a18;outline:2px solid var(--gold);
+box-shadow:inset 0 0 40px rgba(0,0,0,.35),0 4px 18px rgba(0,0,0,.6);
+background:#87ceeb;
+}
+#lcdBg,#lcdChars,#lcdFx{position:absolute;inset:0}
+#lcdBg svg{width:100%;height:100%;display:block}
+#lcdChars{pointer-events:none}
+.charRow{position:absolute;left:4%;right:4%;bottom:6%;display:flex;justify-content:space-between;align-items:flex-end}
+.charRow .ch{width:19%;max-width:110px;animation:bob 1.1s ease-in-out infinite}
+.charRow .ch:nth-child(2){animation-delay:.15s}.charRow .ch:nth-child(3){animation-delay:.3s}.charRow .ch:nth-child(4){animation-delay:.45s}
+.charRow svg{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 3px rgba(0,0,0,.35))}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#stageTag{
+position:absolute;top:8px;left:8px;z-index:6;padding:3px 10px;border-radius:999px;
+background:rgba(0,0,0,.55);border:1px solid rgba(255,223,138,.8);color:#ffe9bd;
+font-size:12px;font-weight:800;letter-spacing:.08em;
+}
+#stateTag{
+position:absolute;top:8px;right:8px;z-index:6;padding:3px 10px;border-radius:999px;
+background:rgba(0,0,0,.55);border:1px solid rgba(87,215,255,.8);color:#c9f2ff;
+font-size:12px;font-weight:800;letter-spacing:.05em;text-align:right;
+}
+#winLamp{
+position:absolute;top:38px;right:8px;z-index:6;padding:2px 12px;border-radius:8px;
+font-weight:900;font-size:18px;letter-spacing:.2em;color:#5a4a20;
+background:#241a08;border:2px solid #6b5518;
+}
+#winLamp.on{color:#fff;background:linear-gradient(180deg,#ff5a3c,#c40f16);border-color:#ffe2a0;
+box-shadow:0 0 22px #ff7a3c;animation:winFlash .45s steps(2) infinite}
+@keyframes winFlash{50%{filter:brightness(1.5)}}
+#lcdBanner{
+position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:7;width:94%;text-align:center;
+font-size:clamp(20px,5.6vw,36px);font-weight:900;letter-spacing:.06em;color:#fff;
+text-shadow:0 2px 0 #7a0d14,0 0 14px rgba(255,140,0,.9),2px 2px 0 rgba(0,0,0,.45);
+pointer-events:none;
+}
+#lcdSub{
+position:absolute;left:50%;top:calc(16% + clamp(30px,7vw,46px));transform:translateX(-50%);z-index:7;
+width:94%;text-align:center;font-size:clamp(13px,3.4vw,18px);font-weight:800;color:#fff8dc;
+text-shadow:0 1px 0 #000,0 0 10px rgba(0,0,0,.8);pointer-events:none;
+}
+#lcdFx{pointer-events:none;z-index:5}
+.fxCenter{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);text-align:center;width:90%}
+.fxCenter svg{max-height:46%;width:auto;max-width:70%}
+.fxBig{font-size:clamp(26px,8vw,52px);font-weight:900;color:#fff;
+text-shadow:0 3px 0 #7a0d14,0 0 22px rgba(255,170,0,1)}
+#blackout{position:absolute;inset:0;background:#000;opacity:0;z-index:9;pointer-events:none;transition:opacity.12s}
+#flashFx{position:absolute;inset:0;background:#fff;opacity:0;z-index:8;pointer-events:none}
+#flashFx.go{animation:flashA .5s ease-out}
+@keyframes flashA{0%{opacity:.95}100%{opacity:0}}
+#lcd.shake{animation:shakeA .45s}
+@keyframes shakeA{0%,100%{transform:translate(0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(4px,2px)}}
+.volcano{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:56%;z-index:4;pointer-events:none}
+.erupt{animation:eruptA .8s ease-in-out infinite}
+@keyframes eruptA{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.05)}}
+.hpBar{width:min(320px,70%);height:14px;margin:6px auto;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:8px;overflow:hidden}
+.hpFill{height:100%;background:linear-gradient(90deg,#ff3c3c,#ffb03a);transition:width.5s}
+.spinWheel{animation:wheelSpin 1.2s cubic-bezier(.2,.8,.3,1) forwards;transform-origin:50% 50%}
+@keyframes wheelSpin{from{transform:rotate(0)}to{transform:rotate(720deg)}}
+.suckIn{animation:suckA 1s ease-in forwards}
+@keyframes suckA{to{transform:scale(.1) rotate(300deg);opacity:.2}}
+.cloudRide{animation:cloudA 1.4s ease-in-out infinite}
+@keyframes cloudA{0%,100%{transform:translate(-50%,-50%) translateX(-14px)}50%{transform:translate(-50%,-50%) translateX(14px)}}
+.popIn{animation:popA .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes popA{from{transform:translate(-50%,-50%) scale(.4);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+/* ---------- counters ---------- */
+#rightCol{display:contents}
+#counters{
+flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+}
+.counter{
+background:linear-gradient(180deg,#241016,#140a0e);border:1px solid #8a5a2b;border-radius:10px;
+padding:3px 8px;text-align:center;
+}
+.counter .lab{font-size:10px;letter-spacing:.22em;color:#ffb86b;font-weight:800}
+.counter .val{
+font-family:"Courier New",monospace;font-size:clamp(18px,5vw,26px);font-weight:900;color:#ffdf8a;
+line-height:1.1;text-shadow:0 0 8px rgba(245,197,66,.7);font-variant-numeric:tabular-nums;
+}
+.counter .val.cyan{color:#aeeaff;text-shadow:0 0 8px rgba(87,215,255,.7)}
+/* ---------- reels ---------- */
+#reelCabinet{
+flex:0 0 auto;background:linear-gradient(180deg,#3a0d12,#1c070b);
+border:2px solid var(--gold);border-radius:16px;padding:8px 10px 6px;
+box-shadow:inset 0 0 26px rgba(0,0,0,.7),0 0 16px rgba(216,35,42,.35);
+position:relative;
+}
+#reelCabinet.superGlow{box-shadow:inset 0 0 26px rgba(0,0,0,.7),0 0 30px rgba(255,122,0,.95);border-color:#ffb03a}
+#naviBar{
+min-height:26px;text-align:center;font-weight:900;font-size:clamp(14px,4vw,19px);
+color:#ffe9bd;letter-spacing:.05em;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+#naviBar .naviOn{color:#fff;background:linear-gradient(90deg,#e06a00,#d8232a);padding:1px 14px;border-radius:999px;
+box-shadow:0 0 16px rgba(255,140,0,.9);animation:naviPulse .5s steps(2) infinite}
+@keyframes naviPulse{50%{filter:brightness(1.45)}}
+#reels{display:flex;gap:8px;justify-content:center;position:relative}
+.reel{
+flex:1;max-width:190px;height:clamp(168px,30dvh,252px);overflow:hidden;position:relative;
+background:linear-gradient(180deg,#fdf6e3,#fff 30%,#fff 70%,#e8dcc0);
+border-radius:12px;border:3px solid #12060a;
+box-shadow:inset 0 14px 18px rgba(0,0,0,.28),inset 0 -14px 18px rgba(0,0,0,.28);
+}
+.reel.naviTarget{outline:4px solid #ff8c00;box-shadow:0 0 24px #ff8c00,inset 0 14px 18px rgba(0,0,0,.28)}
+.strip{will-change:transform}
+.cell{
+display:flex;flex-direction:column;align-items:center;justify-content:center;
+border-bottom:1px solid rgba(0,0,0,.08);
+}
+.cell svg{height:72%;width:auto;max-width:92%}
+.cell .symLab{font-size:11px;font-weight:900;color:#2e1c0e;letter-spacing:.14em;line-height:1.25;background:rgba(255,248,220,.88);padding:0 7px;border-radius:999px}
+.cell.winCell{background:radial-gradient(circle,#fff3b0 0%,#ffd24d 70%,#ffb03a 100%);animation:winFlash .4s steps(2) infinite}
+.reel.spinning .strip{filter:blur(1.6px) saturate(1.2)}
+#lineOverlay{position:absolute;inset:0;pointer-events:none;z-index:3}
+.payLine{position:absolute;left:2%;right:2%;height:4px;border-radius:2px;background:rgba(216,35,42,.0)}
+.payLine.on{background:rgba(255,60,60,.9);box-shadow:0 0 12px #ff3c3c}
+#stopRow{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.stopBtn{
+flex:1;max-width:190px;height:58px;border-radius:14px;font-size:19px;font-weight:900;letter-spacing:.18em;
+background:radial-gradient(circle at 50% 32%,#ffe9a8,#f5c542 55%,#b97a12);
+color:#4a2400;border:3px solid #6b3a00;box-shadow:0 5px 0 #6b3a00,0 8px 14px rgba(0,0,0,.5);
+position:relative;
+}
+.stopBtn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #6b3a00}
+.stopBtn.naviTarget{background:radial-gradient(circle at 50% 32%,#fff,#ff8c00 55%,#d8232a);color:#fff;
+box-shadow:0 5px 0 #6b0d12,0 0 26px #ff8c00;animation:naviPulse .45s steps(2) infinite}
+.stopBtn .arrow{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:20px;color:#ff8c00;
+text-shadow:0 0 8px #ff8c00;animation:bob .5s ease-in-out infinite}
+/* ---------- bottom bar ---------- */
+#bottomBar{
+flex:0 0 auto;display:flex;gap:7px;align-items:stretch;
+padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+.bbtn{
+min-height:56px;border-radius:14px;font-weight:900;font-size:15px;padding:4px 6px;
+background:linear-gradient(180deg,#3a1c22,#211016);border:2px solid #8a5a2b;color:#ffe9bd;
+box-shadow:0 4px 0 #12060a;
+}
+.bbtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #12060a}
+.bbtn small{display:block;font-size:10px;font-weight:700;color:#ffb86b;letter-spacing:.1em}
+#btnCoin{flex:1.1}
+#btnBet{flex:.9}
+#btnMax{flex:1.1;background:linear-gradient(180deg,#175a7a,#0d3247);border-color:#57d7ff;color:#dff6ff}
+#btnLever{
+flex:1.7;font-size:21px;letter-spacing:.14em;color:#fff;
+background:radial-gradient(circle at 50% 30%,#ff8a5c,#d8232a 60%,#8f0f16);
+border:3px solid #ffe2a0;box-shadow:0 5px 0 #5c0a0e,0 0 20px rgba(216,35,42,.6);
+}
+#btnLever:active:not(:disabled){transform:translateY(4px)}
+#btnLever.needCoin{animation:naviPulse .5s steps(2) infinite}
+/* ---------- modal / drawer ---------- */
+.modalBg{
+position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:none;
+align-items:center;justify-content:center;padding:12px;
+}
+.modalBg.open{display:flex}
+.modal{
+background:linear-gradient(180deg,#2a1218,#170a0f);border:2px solid var(--gold);border-radius:18px;
+max-width:680px;width:100%;max-height:92dvh;overflow-y:auto;padding:16px 18px;
+padding-bottom:max(16px,env(safe-area-inset-bottom,0px));
+}
+.modal h2{margin:0 0 8px;color:var(--gold2);font-size:22px;letter-spacing:.08em}
+.modal h3{margin:16px 0 6px;color:#ffb86b;font-size:16px}
+.modal p,.modal li{font-size:14px;line-height:1.65;color:#ffeedd}
+.modal table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+.modal th,.modal td{border:1px solid #6b3a1e;padding:4px 6px;text-align:center}
+.modal th{background:#3a1c22;color:#ffdf8a}
+.modal .closeRow{text-align:right;margin-top:12px}
+.closeBtn{min-height:48px;padding:6px 26px;border-radius:12px;font-weight:900;font-size:16px;
+background:linear-gradient(180deg,#ffb03a,#e06a00);color:#2a0d00}
+.statGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:8px 0}
+.statBox{background:#1b0f14;border:1px solid #6b3a1e;border-radius:10px;padding:7px 10px}
+.statBox .k{font-size:11px;color:#ffb86b;font-weight:800;letter-spacing:.1em}
+.statBox .v{font-size:20px;font-weight:900;color:#ffdf8a;font-variant-numeric:tabular-nums}
+.ctlRow{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.ctlRow .tbtn{min-height:48px;font-size:14px}
+input[type=range]{accent-color:#f5c542;min-height:36px}
+.note{font-size:12px;color:#d8b98a;line-height:1.6}
+/* ---------- landscape phone ---------- */
+@media (orientation:landscape) and (max-height:560px){
+#app{max-width:none;flex-direction:row;flex-wrap:wrap;align-content:stretch;gap:5px;padding-top:4px}
+#marquee{flex:1 1 100%;padding:2px 10px}
+#marquee .title{font-size:20px}
+#marquee .sub{display:none}
+.tbtn{min-height:32px}
+#lcdWrap{flex:1.15 1 0;min-height:0}
+#rightCol{flex:1 1 0;display:flex;flex-direction:column;gap:5px;min-width:300px}
+  #counters{flex:0 0 auto}
+.reel{height:clamp(108px,33dvh,180px)}
+.stopBtn{height:48px;font-size:16px}
+#naviBar{min-height:22px;font-size:14px}
+.counter .val{font-size:18px}
+#bottomBar{flex:1 1 100%}
+.bbtn{min-height:48px}
+#btnLever{font-size:18px}
+}
+@media (min-width:900px){
+#app{max-width:760px}
+.reel{height:270px}
+}
+@media (prefers-reduced-motion:reduce){
+.charRow .ch,.cloudRide,.erupt,.spinWheel{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="marquee">
+<div>
+<div class="title">超悟空</div>
+<div class="sub">SUPER WUKONG By風火網路技術</div>
+</div>
+<div id="toolbar">
+<select id="settingSel" aria-label="機台設定">
+<option value="1">設定1</option><option value="2">設定2</option><option value="3">設定3</option>
+<option value="4">設定4</option><option value="5">設定5</option><option value="6">設定6</option>
+</select>
+<button class="tbtn" id="btnAuto">AUTO</button>
+<button class="tbtn" id="btnSpeed">加速</button>
+<button class="tbtn on" id="btnSound">音效</button>
+<button class="tbtn" id="btnData">數據</button>
+<button class="tbtn" id="btnRules">玩法</button>
+</div>
+</div>
+
+<div id="lcdWrap">
+<div id="lcd">
+<div id="lcdBg"></div>
+<div id="lcdChars"></div>
+<div id="lcdFx"></div>
+<div id="stageTag">砂漠</div>
+<div id="stateTag">通常時</div>
+<div id="winLamp">WIN</div>
+<div id="lcdBanner"></div>
+<div id="lcdSub"></div>
+<div id="flashFx"></div>
+<div id="blackout"></div>
+</div>
+</div>
+
+<div id="rightCol">
+<div id="counters">
+<div class="counter"><div class="lab">CREDIT</div><div class="val" id="cCredit">0</div></div>
+<div class="counter"><div class="lab">PAYOUT</div><div class="val cyan" id="cPayout">0</div></div>
+<div class="counter"><div class="lab">BET</div><div class="val" id="cBet">0</div></div>
+<div class="counter"><div class="lab">差枚數</div><div class="val cyan" id="cDiff">0</div></div>
+</div>
+
+<div id="reelCabinet">
+<div id="naviBar"><span id="naviText">MAX BET → 拉桿開始！</span></div>
+<div id="reels">
+<div class="reel" id="reel0"><div class="strip"></div></div>
+<div class="reel" id="reel1"><div class="strip"></div></div>
+<div class="reel" id="reel2"><div class="strip"></div></div>
+<div id="lineOverlay"></div>
+</div>
+<div id="stopRow">
+<button class="stopBtn" id="stop0" disabled>STOP</button>
+<button class="stopBtn" id="stop1" disabled>STOP</button>
+<button class="stopBtn" id="stop2" disabled>STOP</button>
+</div>
+</div>
+</div>
+
+<div id="bottomBar">
+<button class="bbtn" id="btnCoin">開分<small>+1000枚</small></button>
+<button class="bbtn" id="btnBet">BET<small>1枚投入</small></button>
+<button class="bbtn" id="btnMax">MAX BET<small id="maxBetLab">3枚</small></button>
+<button class="bbtn" id="btnLever">▶ 拉桿<small>LEVER / START</small></button>
+</div>
+</div>
+
+<div class="modalBg" id="dataModal">
+<div class="modal">
+<h2>機台數據</h2>
+<div class="statGrid" id="statGrid"></div>
+<div class="ctlRow">
+<button class="tbtn" id="btnMtShow">MT殘G：隱藏</button>
+<button class="tbtn" id="btnCoin2">開分 +1000</button>
+<button class="tbtn" id="btnReset">重置機台</button>
+</div>
+<p class="note">音量 <input type="range" id="volRange" min="0" max="100" value="80" aria-label="音量"></p>
+<p class="note">鍵盤：空白鍵＝拉桿、Z / X / C＝左中右 STOP、B＝BET、M＝MAX BET。虛擬枚數展示版，無真實金錢交易。</p>
+<div class="closeRow"><button class="closeBtn" data-close="dataModal">關閉</button></div>
+</div>
+</div>
+
+<div class="modalBg" id="rulesModal">
+<div class="modal" id="rulesBody"></div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+超悟空 H5 — ELECO 4號機 A類型パチスロ「おさるの超悟空 CY」展示版
+純原生 HTML+CSS+JavaScript / 圖形原創 inline SVG / 聲音 WebAudio 合成
+================================================================ */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+
+/* ---------- 機台參數（攻略PDF + 解析資料） ---------- */
+const SETTINGS=[
+{big:372,bell:10.6,super:.223,rtp:96.5},
+{big:356,bell:10.5,super:.250,rtp:98.2},
+{big:334,bell:10.5,super:.273,rtp:102.0},
+{big:309,bell:10.4,super:.297,rtp:107.0},
+{big:282,bell:10.3,super:.332,rtp:113.2},
+{big:256,bell:10.1,super:.332,rtp:119.9},
+];
+const P={
+reg:1/655, cherry:1/64.0, water:1/120, replay:1/7.30,
+bigCherry:1/5461, bigWater:1/8192, bigHazure:1/16384,
+jacMiss:1/1820.4, navi:1/6.4, qNavi:1/6.4,
+rtEnter:.75, rtMax:5,
+waterToMt:.641, mtFall:.5,
+uwanoseQ:.60, /* 上乘抽選發生率（推定調校值） */
+desertF:.30, guilinF:1.5, /* 舞台別超BIG突入係數（推定調校值） */
+};
+const PAY={bell:9,cherry:4,water:15,align:15,bigBell:15,jacIn:5,jac:15};
+const UWANOSE=[[3,.7031],[4,.2343],[10,.0625]];
+const SHOKAKU={cherry:.50,water:.75,bell:.0117,jacIn:.0117,hazure:1.0};
+
+/* 轉輪配列：攻略PDF第6頁21コマ（位置1→21） */
+const STRIPS=[
+['BELL','B7','REPLAY','R7','WATER','BELL','REPLAY','R7','CHERRY','REPLAY','BAR','WATER','BELL','REPLAY','BAR','BELL','REPLAY','WATER','CHERRY','REPLAY','WATER'],
+['REPLAY','BELL','R7','REPLAY','BELL','WATER','BAR','REPLAY','CHERRY','BELL','WATER','REPLAY','B7','CHERRY','BELL','BAR','REPLAY','BELL','CHERRY','B7','WATER'],
+['REPLAY','R7','CHERRY','BAR','BELL','REPLAY','WATER','B7','BELL','REPLAY','WATER','CHERRY','BELL','REPLAY','WATER','B7','BELL','REPLAY','WATER','CHERRY','BELL'],
+];
+const SYM_LAB={R7:'紅7',B7:'青7',BAR:'BAR',BELL:'鈴鐺',CHERRY:'櫻桃',WATER:'西瓜',REPLAY:'REPLAY'};
+const LINES=[[-1,-1,-1],[0,0,0],[1,1,1],[-1,0,1],[1,0,-1]]; /* 上中下+兩斜 */
+const LINE_NAMES=['上段','中段','下段','斜下','斜上'];
+function enabledLines(bet){return bet>=3?[0,1,2,3,4]:bet===2?[0,1,2]:[1];}
+
+/* ---------- 原創 SVG 圖案 ---------- */
+function symSVG(s){
+  switch(s){
+    case 'R7':return `<svg viewBox="0 0 100 80"><defs><linearGradient id="gR7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a5c"/><stop offset=".55" stop-color="#e01b22"/><stop offset="1" stop-color="#8f0f16"/></linearGradient></defs><path d="M14 8h72l-34 64H24L52 24H14z" fill="url(#gR7)" stroke="#5c0a0e" stroke-width="3" stroke-linejoin="round"/><path d="M20 14h52l-6 8H26z" fill="#ffd9a0" opacity=".85"/></svg>`;
+    case 'B7':return `<svg viewBox="0 0 100 80"><defs><linearGradient id="gB7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad7ff"/><stop offset=".55" stop-color="#1464d8"/><stop offset="1" stop-color="#0a2f7a"/></linearGradient></defs><path d="M14 8h72l-34 64H24L52 24H14z" fill="url(#gB7)" stroke="#06204f" stroke-width="3" stroke-linejoin="round"/><path d="M20 14h52l-6 8H26z" fill="#dff6ff" opacity=".85"/></svg>`;
+    case 'BAR':return `<svg viewBox="0 0 100 80"><rect x="6" y="18" width="88" height="44" rx="8" fill="#17110a" stroke="#f5c542" stroke-width="4"/><rect x="12" y="24" width="76" height="32" rx="5" fill="none" stroke="#b97a12" stroke-width="2"/><text x="50" y="51" text-anchor="middle" font-size="23" font-weight="900" fill="#ffdf8a" letter-spacing="2">BAR</text></svg>`;
+    case 'BELL':return `<svg viewBox="0 0 100 80"><defs><linearGradient id="gBell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".6" stop-color="#f5b81e"/><stop offset="1" stop-color="#b97a12"/></linearGradient></defs><circle cx="50" cy="12" r="7" fill="#8a5a00"/><path d="M50 16c16 0 24 12 24 28l6 14H20l6-14c0-16 8-28 24-28z" fill="url(#gBell)" stroke="#8a5a00" stroke-width="3" stroke-linejoin="round"/><rect x="16" y="58" width="68" height="8" rx="4" fill="#8a5a00"/><circle cx="50" cy="72" r="6" fill="#d8232a" stroke="#7a0d14" stroke-width="2"/><path d="M36 26c-4 6-6 12-6 20" stroke="#fff3b0" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
+    case 'CHERRY':return `<svg viewBox="0 0 100 80"><path d="M62 8C50 24 38 34 28 44M62 8c6 14 10 24 12 34" stroke="#2e7d32" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M62 8c10-6 24-4 30 4-8 8-22 8-30-4z" fill="#37b24d" stroke="#1e6b2e" stroke-width="2"/><circle cx="28" cy="58" r="17" fill="#e01b22" stroke="#8f0f16" stroke-width="3"/><circle cx="72" cy="56" r="19" fill="#f03040" stroke="#8f0f16" stroke-width="3"/><circle cx="22" cy="52" r="5" fill="#ffd9d9"/><circle cx="65" cy="49" r="6" fill="#ffd9d9"/></svg>`;
+    case 'WATER':return `<svg viewBox="0 0 100 80"><path d="M8 22h84c0 30-18 48-42 48S8 52 8 22z" fill="#1e8a3c" stroke="#0f5a24" stroke-width="3"/><path d="M15 26h70c-2 24-16 38-35 38S17 50 15 26z" fill="#e8f7d8"/><path d="M21 29h58c-3 19-14 30-29 30S24 48 21 29z" fill="#f03040"/><g fill="#2b2b2b"><ellipse cx="38" cy="40" rx="2.6" ry="4"/><ellipse cx="50" cy="46" rx="2.6" ry="4"/><ellipse cx="62" cy="40" rx="2.6" ry="4"/><ellipse cx="44" cy="34" rx="2.4" ry="3.6"/><ellipse cx="57" cy="34" rx="2.4" ry="3.6"/></g></svg>`;
+    case 'REPLAY':return `<svg viewBox="0 0 100 80"><defs><radialGradient id="gRep" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#dff6ff"/><stop offset=".55" stop-color="#57b7ff"/><stop offset="1" stop-color="#1464d8"/></radialGradient></defs><ellipse cx="50" cy="40" rx="40" ry="30" fill="url(#gRep)" stroke="#0a3f8a" stroke-width="3"/><path d="M22 46c10-12 24-16 38-12M30 58c12-8 26-10 40-6" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/><path d="M64 22l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#ffdf8a" stroke="#b97a12" stroke-width="1.5"/></svg>`;
+  }
+  return '';
+}
+/* 原創卡通角色（悟空一行） */
+function charSVG(kind){
+  const face=(skin,extra)=>`<circle cx="50" cy="38" r="24" fill="${skin}"/>${extra||''}
+    <circle cx="42" cy="36" r="3.4" fill="#222"/><circle cx="58" cy="36" r="3.4" fill="#222"/>
+    <path d="M42 48q8 6 16 0" stroke="#7a3a1e" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  switch(kind){
+    case 'wukong':return `<svg viewBox="0 0 100 110">
+      <path d="M78 20l14 66" stroke="#b97a12" stroke-width="6" stroke-linecap="round"/><circle cx="78" cy="18" r="6" fill="#f5c542"/>
+      <path d="M30 60h40l6 44H24z" fill="#d8232a"/><rect x="28" y="56" width="44" height="10" rx="4" fill="#f5c542"/>
+      <circle cx="26" cy="36" r="10" fill="#c97b4a"/><circle cx="74" cy="36" r="10" fill="#c97b4a"/>
+      ${face('#f2c79b','<path d="M26 34a24 24 0 0 1 48 0l-8-4a18 14 0 0 0-32 0z" fill="#8a4a22"/><path d="M28 22q22-14 44 0l-4 8q-18-10-36 0z" fill="#f5c542" stroke="#b97a12" stroke-width="2"/>')}
+      <ellipse cx="50" cy="46" rx="11" ry="8" fill="#f7dcbc"/></svg>`;
+    case 'bajie':return `<svg viewBox="0 0 100 110">
+      <path d="M24 60h52l4 44H20z" fill="#2e7d5b"/><rect x="24" y="56" width="52" height="10" rx="4" fill="#173f2e"/>
+      <path d="M26 30q-12 4-8 20 10 4 14-6zM74 30q12 4 8 20-10 4-14-6z" fill="#f2a7b8"/>
+      ${face('#f7c3cf','')}
+      <ellipse cx="50" cy="46" rx="12" ry="9" fill="#f28ba0" stroke="#c25a72" stroke-width="2"/>
+      <circle cx="45" cy="46" r="2.6" fill="#8f3a4e"/><circle cx="55" cy="46" r="2.6" fill="#8f3a4e"/>
+      <path d="M34 18q16-10 32 0l-4 8q-12-6-24 0z" fill="#173f2e"/></svg>`;
+    case 'wujing':return `<svg viewBox="0 0 100 110">
+      <path d="M30 60h40l6 44H24z" fill="#2456a6"/><rect x="28" y="56" width="44" height="10" rx="4" fill="#57d7ff"/>
+      ${face('#7ab648','<path d="M28 30q22-22 44 0-6-16-22-16T28 30z" fill="#173f2e"/><circle cx="50" cy="16" r="7" fill="#f5c542"/>')}
+      <path d="M36 54q14 10 28 0l-4 10q-10 6-20 0z" fill="#173f2e"/></svg>`;
+    case 'sanzang':return `<svg viewBox="0 0 100 110">
+      <path d="M84 14v84" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="84" cy="14" r="9" fill="none" stroke="#f5c542" stroke-width="4"/>
+      <path d="M30 60h40l6 44H24z" fill="#f5b81e"/><path d="M34 62l32 40M66 62L34 102" stroke="#d8232a" stroke-width="7"/>
+      ${face('#ffe3c2','<path d="M28 26q22-18 44 0l-2 10q-20-12-40 0z" fill="#d8232a"/><rect x="44" y="8" width="12" height="14" rx="3" fill="#f5c542"/>')}</svg>`;
+    case 'osaru':return `<svg viewBox="0 0 100 110">
+      <path d="M78 16l16 70" stroke="#b97a12" stroke-width="7" stroke-linecap="round"/>
+      <path d="M26 60h48l8 44H18z" fill="#7a0d14"/><rect x="24" y="56" width="52" height="11" rx="4" fill="#f5c542"/>
+      <circle cx="22" cy="34" r="12" fill="#a85a2e"/><circle cx="78" cy="34" r="12" fill="#a85a2e"/>
+      ${face('#e8a86b','<path d="M24 32a26 26 0 0 1 52 0l-9-5a19 15 0 0 0-34 0z" fill="#5c3416"/><path d="M26 20q24-16 48 0l-4 9q-20-11-40 0z" fill="#ff8c00" stroke="#b95a00" stroke-width="2"/>')}
+      <ellipse cx="50" cy="47" rx="12" ry="9" fill="#f7dcbc"/></svg>`;
+    case 'sage':return `<svg viewBox="0 0 100 110">
+      <path d="M30 60h40l8 44H22z" fill="#e8f2ff"/><path d="M50 60l-8 44h16z" fill="#57b7ff"/>
+      ${face('#ffe3c2','<path d="M30 24q20-16 40 0l-6 8q-14-8-28 0z" fill="#fff" stroke="#c9d8ea" stroke-width="2"/>')}
+      <path d="M38 52q12 22 24 0l-6 26q-6 6-12 0z" fill="#fff" stroke="#c9d8ea" stroke-width="2"/></svg>`;
+    case 'dragon':return `<svg viewBox="0 0 120 90">
+      <path d="M14 66q26-44 58-40 26 3 34-16" stroke="#1e8a5b" stroke-width="15" fill="none" stroke-linecap="round"/>
+      <path d="M14 66q26-44 58-40" stroke="#37d67a" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="104" cy="14" r="13" fill="#1e8a5b"/><circle cx="108" cy="11" r="3" fill="#fff"/>
+      <path d="M96 4l-6-8M108 2l2-9" stroke="#f5c542" stroke-width="4" stroke-linecap="round"/>
+      <path d="M40 40l-12-14M66 30l-6-17" stroke="#f5c542" stroke-width="5" stroke-linecap="round"/></svg>`;
+    case 'mole':return `<svg viewBox="0 0 100 90">
+      <ellipse cx="50" cy="52" rx="34" ry="30" fill="#6b4a2e"/>
+      <ellipse cx="50" cy="58" rx="20" ry="17" fill="#c9a06b"/>
+      <circle cx="40" cy="44" r="4" fill="#222"/><circle cx="60" cy="44" r="4" fill="#222"/>
+      <ellipse cx="50" cy="54" rx="7" ry="5" fill="#f28ba0"/>
+      <path d="M18 66l-12 8M82 66l12 8" stroke="#c9a06b" stroke-width="8" stroke-linecap="round"/></svg>`;
+    case 'bun':return `<svg viewBox="0 0 100 90">
+      <path d="M14 66q0-38 36-38t36 38q-36 14-72 0z" fill="#fff3dc" stroke="#d8b98a" stroke-width="3"/>
+      <path d="M38 34q12-12 24 0M44 28q6-8 12 0" stroke="#d8b98a" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="40" cy="54" r="3.4" fill="#222"/><circle cx="60" cy="54" r="3.4" fill="#222"/>
+      <path d="M43 63q7 5 14 0" stroke="#7a3a1e" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+    case 'bird':return `<svg viewBox="0 0 110 80">
+      <path d="M18 52q30-30 62-24l22-10-14 18q4 16-14 22-34 8-56-6z" fill="#2456a6"/>
+      <path d="M34 44q20-26 44-24-10 20-30 26z" fill="#57b7ff"/>
+      <circle cx="86" cy="26" r="4" fill="#fff"/><path d="M96 30l16 4-15 6z" fill="#f5b81e"/></svg>`;
+    case 'dragonfly':return `<svg viewBox="0 0 110 80">
+      <ellipse cx="34" cy="24" rx="28" ry="9" fill="#bfeaff" opacity=".85" transform="rotate(-18 34 24)"/>
+      <ellipse cx="76" cy="24" rx="28" ry="9" fill="#bfeaff" opacity=".85" transform="rotate(18 76 24)"/>
+      <path d="M55 14v58" stroke="#1e8a5b" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="55" cy="14" r="9" fill="#14663f"/><circle cx="51" cy="12" r="3" fill="#fff"/><circle cx="59" cy="12" r="3" fill="#fff"/></svg>`;
+    case 'kinkaku':case 'ginkaku':case 'gyumaoh':{
+      const c=kind==='kinkaku'?['#b97a12','#f5c542','金角']:kind==='ginkaku'?['#7a8a99','#d8e6f2','銀角']:['#5c3416','#8a4a22','牛魔王'];
+      return `<svg viewBox="0 0 120 120">
+      <path d="M28 92h64l8 24H20z" fill="#241016"/><rect x="26" y="84" width="68" height="12" rx="5" fill="${c[0]}"/>
+      <path d="M30 40q-20-26-6-38 16 10 20 30zM90 40q20-26 6-38-16 10-20 30z" fill="${c[1]}" stroke="${c[0]}" stroke-width="3"/>
+      <circle cx="60" cy="52" r="34" fill="${kind==='gyumaoh'?'#8a4a22':'#c94a3c'}"/>
+      <path d="M36 44l18 7M84 44l-18 7" stroke="#222" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="46" cy="56" r="5" fill="#ffdf8a"/><circle cx="74" cy="56" r="5" fill="#ffdf8a"/>
+      <path d="M42 76q18-10 36 0l-6 12q-12-6-24 0z" fill="#fff"/>
+      <ellipse cx="60" cy="68" rx="11" ry="7" fill="#5c2416"/>
+      <text x="60" y="112" text-anchor="middle" font-size="15" font-weight="900" fill="#ffdf8a">${c[2]}</text></svg>`;}
+  }
+  return '';
+}
+function cloudSVG(color){
+  return `<svg viewBox="0 0 220 110"><path d="M40 84a26 22 0 0 1 4-43 34 28 0 0 1 62-14 30 24 0 0 1 48 8 24 20 0 0 1 26 49z" fill="${color}" stroke="rgba(0,0,0,.25)" stroke-width="3"/><path d="M30 92q60 14 160 0" stroke="${color}" stroke-width="10" fill="none" stroke-linecap="round" opacity=".65"/></svg>`;
+}
+function gourdSVG(){
+  return `<svg viewBox="0 0 110 140"><path d="M55 12q10 0 10 12 22 6 22 28 0 16-12 24 18 8 18 30 0 26-38 26T17 106q0-22 18-30-12-8-12-24 0-22 22-28 0-12 10-12z" fill="#e8862e" stroke="#8a4a00" stroke-width="4"/><rect x="40" y="66" width="30" height="10" rx="5" fill="#8a4a00"/><circle cx="55" cy="100" r="13" fill="#f5c542" stroke="#8a4a00" stroke-width="3"/><text x="55" y="106" text-anchor="middle" font-size="15" font-weight="900" fill="#7a3a00">葫</text></svg>`;
+}
+function fanSVG(flame){
+  return `<svg viewBox="0 0 160 130"><path d="M80 122L18 44q62-44 124 0z" fill="#37b24d" stroke="#1e6b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M80 122L44 34M80 122V26M80 122l36-88" stroke="#1e6b2e" stroke-width="3"/>
+  <path d="M80 66q-16-22 0-44 16 22 0 44z" fill="${flame}"/><path d="M80 62q-8-12 0-24 8 12 0 24z" fill="#fff3b0"/></svg>`;
+}
+function volcanoSVG(){
+  return `<svg viewBox="0 0 300 130"><path d="M30 130L118 34h64l88 96z" fill="#4a2c1e"/><path d="M118 34h64l14 20q-46 16-92 0z" fill="#ff6a00"/>
+  <path d="M138 44q12 34 4 62M162 44q-8 40 8 70" stroke="#ffb03a" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <g fill="#ff8c00"><circle cx="132" cy="20" r="7"/><circle cx="156" cy="10" r="9"/><circle cx="178" cy="22" r="6"/><circle cx="146" cy="30" r="5"/></g>
+  <path d="M150 34q-6-22 8-32" stroke="#ffd24d" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`;
+}
+/* 舞台背景：砂漠 / 桂林 / 街並夕景 */
+function stageBG(stage){
+  if(stage==='guilin')return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad7ff"/><stop offset="1" stop-color="#dff6e8"/></linearGradient></defs>
+    <rect width="800" height="450" fill="url(#skyG)"/><circle cx="680" cy="70" r="38" fill="#fff3b0"/>
+    <g fill="#2e7d5b"><path d="M60 340q10-190 70-210 60 20 66 210z"/><path d="M240 340q6-240 76-268 70 28 74 268z"/>
+    <path d="M470 340q8-200 66-224 58 24 62 224z"/><path d="M640 340q6-160 56-180 50 20 54 180z"/></g>
+    <g fill="#37a06b" opacity=".8"><path d="M150 340q8-140 52-156 44 16 48 156z"/><path d="M560 340q6-130 46-146 40 16 42 146z"/></g>
+    <rect y="340" width="800" height="110" fill="#3aa6c9"/>
+    <g stroke="#dff6ff" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M60 376h120M300 398h160M560 374h150M160 422h200"/></g>
+    <path d="M0 356q200-16 400 0t400 0v94H0z" fill="#2e8ab0" opacity=".55"/></svg>`;
+  if(stage==='street')return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="skyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1c5c"/><stop offset=".55" stop-color="#c94a3c"/><stop offset="1" stop-color="#ffb03a"/></linearGradient></defs>
+    <rect width="800" height="450" fill="url(#skyS)"/><circle cx="400" cy="300" r="72" fill="#ffd24d"/>
+    <g fill="#2a1230"><rect x="0" y="190" width="110" height="190"/><rect x="120" y="140" width="90" height="240"/>
+    <rect x="590" y="150" width="95" height="230"/><rect x="695" y="205" width="105" height="175"/>
+    <path d="M215 380l40-120 40 120zM505 380l40-120 40 120z"/></g>
+    <g fill="#ffdf8a">${Array.from({length:26},(_,i)=>`<rect x="${20+(i*97)%760}" y="${180+(i*53)%170}" width="13" height="17"/>`).join('')}</g>
+    <rect y="380" width="800" height="70" fill="#1c0a20"/>
+    <g stroke="#ffb03a" stroke-width="4" stroke-linecap="round"><path d="M60 404h90M330 420h140M620 404h110"/></g></svg>`;
+  return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="skyD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57b7ff"/><stop offset="1" stop-color="#ffe9bd"/></linearGradient></defs>
+    <rect width="800" height="450" fill="url(#skyD)"/><circle cx="110" cy="76" r="42" fill="#fff3b0"/>
+    <path d="M0 300q220-90 440-30t360-10v190H0z" fill="#e8b86b"/>
+    <path d="M0 356q260-70 520-18t280 6v106H0z" fill="#d89a44"/>
+    <g stroke="#2e7d32" stroke-width="13" stroke-linecap="round" fill="none">
+      <path d="M676 356V262M676 300q-34 2-34-34M676 282q34 2 34-34"/></g>
+    <g stroke="#2e7d32" stroke-width="10" stroke-linecap="round" fill="none"><path d="M96 386v-62M96 352q-26 2-26-26"/></g>
+    <path d="M470 250l34-66 34 66z" fill="#b97a44"/><path d="M520 262l26-48 26 48z" fill="#a86838"/></svg>`;
+}
+
+/* ---------- WebAudio 合成音效 / 原創 BGM ---------- */
+const AudioSys={
+  ctx:null,master:null,enabled:true,vol:.8,bgmMode:null,bgmTimer:null,step:0,
+  init(){
+    if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return;}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    this.ctx=new AC();
+    this.master=this.ctx.createGain();this.master.gain.value=this.enabled?this.vol:0;
+    this.master.connect(this.ctx.destination);
+    if(this.bgmMode)this.startBgm(this.bgmMode);
+  },
+  setEnabled(on){this.enabled=on;if(this.master)this.master.gain.value=on?this.vol:0;},
+  setVol(v){this.vol=v;if(this.master&&this.enabled)this.master.gain.value=v;},
+  tone(freq,dur,type,vol,when,slideTo){
+    if(!this.ctx)return;const t=this.ctx.currentTime+(when||0);
+    const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type||'square';o.frequency.setValueAtTime(freq,t);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+    g.gain.setValueAtTime(vol||.15,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.02);
+  },
+  noise(dur,vol,when,freq){
+    if(!this.ctx)return;const t=this.ctx.currentTime+(when||0);
+    const len=Math.max(1,this.ctx.sampleRate*dur),buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+    const d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+    const src=this.ctx.createBufferSource();src.buffer=buf;
+    const f=this.ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq||1200;
+    const g=this.ctx.createGain();g.gain.setValueAtTime(vol||.12,t);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    src.connect(f);f.connect(g);g.connect(this.master);src.start(t);
+  },
+  coin(){this.tone(1568,.09,'square',.12);this.tone(2093,.16,'square',.12,.06);},
+  lever(){this.noise(.12,.18,0,700);this.tone(220,.14,'sawtooth',.1,0,440);},
+  stopSnd(){this.noise(.07,.2,0,500);this.tone(140,.1,'sine',.22,0,70);},
+  tick(){this.tone(880,.03,'square',.03);},
+  payoutCoin(i){this.tone(1319+((i%4)*262),.07,'square',.09);},
+  bellSnd(){this.tone(1568,.4,'sine',.2);this.tone(2093,.5,'sine',.14,.02);this.tone(2637,.35,'sine',.08,.04);},
+  replaySnd(){[660,880,1100].forEach((f,i)=>this.tone(f,.12,'triangle',.14,i*.07));},
+  cherrySnd(){[1047,1319,1568].forEach((f,i)=>this.tone(f,.1,'square',.1,i*.06));},
+  waterSnd(){[523,659,784,1047].forEach((f,i)=>this.tone(f,.13,'triangle',.15,i*.07));},
+  naviSnd(){this.tone(1175,.1,'square',.13);this.tone(1175,.1,'square',.13,.13);this.tone(1568,.2,'square',.13,.26);},
+  qSnd(){this.tone(880,.12,'square',.12,0,1320);this.tone(1320,.18,'square',.1,.14,1760);},
+  develop(){this.noise(.35,.12,0,1800);this.tone(392,.3,'sawtooth',.07,0,784);},
+  fanfare(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>this.tone(f,.22,'square',.13,i*.13));
+    [262,330,392,523].forEach((f,i)=>this.tone(f,.5,'triangle',.12,i*.13));},
+  bigFanfare(){[392,523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>this.tone(f,.26,'square',.14,i*.15));
+    this.noise(.8,.08,.2,3000);},
+  explosion(){this.noise(.7,.3,0,220);this.tone(90,.7,'sine',.3,0,38);this.noise(.4,.16,.08,900);},
+  hit(){this.noise(.14,.22,0,900);this.tone(180,.16,'sawtooth',.14,0,60);},
+  suck(){this.tone(1400,.5,'sine',.13,0,300);this.noise(.45,.07,0,2400);},
+  roulette(){for(let i=0;i<10;i++)this.tone(990,.04,'square',.07,i*.09);},
+  uwanose(){[784,988,1175,1568].forEach((f,i)=>this.tone(f,.14,'square',.12,i*.08));},
+  shokaku(){this.explosion();[523,784,1047,1568,2093].forEach((f,i)=>this.tone(f,.3,'square',.13,.15+i*.12));},
+  miss(){this.tone(330,.2,'triangle',.1,0,220);},
+  /* 原創 BGM：五聲音階步進音序（非原曲旋律） */
+  bgmPatterns:{
+    normal:{tempo:210,lead:[69,0,72,74,0,76,74,72,69,0,67,69,0,0,64,0,69,0,72,74,0,79,76,74,72,74,69,0,67,0,0,0],
+      bass:[45,0,0,52,0,0,48,0,43,0,0,50,0,0,47,0,45,0,0,52,0,0,48,0,50,0,47,0,45,0,0,0]},
+    mt:{tempo:240,lead:[64,0,67,0,69,0,67,64,62,0,64,0,59,0,0,0,64,0,67,0,72,0,69,67,64,0,62,0,64,0,0,0],
+      bass:[40,0,0,0,45,0,0,0,43,0,0,0,47,0,0,0,40,0,0,0,45,0,0,0,43,0,47,0,40,0,0,0]},
+    big:{tempo:165,lead:[72,74,76,79,76,74,72,74,69,72,74,76,79,0,76,0,72,74,76,79,81,79,76,74,76,74,72,69,72,0,0,0],
+      bass:[48,0,48,0,55,0,55,0,45,0,45,0,52,0,52,0,41,0,41,0,48,0,48,0,43,0,50,0,48,0,0,0]},
+    super:{tempo:140,lead:[76,79,81,84,81,79,76,79,74,76,79,81,84,0,88,0,84,81,79,76,79,81,84,88,86,84,81,79,76,0,79,0],
+      bass:[52,0,52,52,59,0,59,0,50,0,50,50,57,0,57,0,45,0,45,45,52,0,52,0,47,0,54,0,52,0,0,0]},
+    reg:{tempo:190,lead:[67,0,72,0,71,0,67,0,64,0,67,0,62,0,0,0,67,0,72,0,74,0,71,67,69,0,64,0,67,0,0,0],
+      bass:[43,0,0,50,0,0,47,0,40,0,0,47,0,0,43,0,43,0,0,50,0,0,47,0,45,0,47,0,43,0,0,0]},
+  },
+  startBgm(mode){
+    this.bgmMode=mode;
+    if(!this.ctx)return;
+    if(this.bgmTimer)clearInterval(this.bgmTimer);
+    const pat=this.bgmPatterns[mode]||this.bgmPatterns.normal;
+    this.step=0;
+    const playStep=()=>{
+      const i=this.step%32,lead=pat.lead[i],bass=pat.bass[i];
+      const mf=m=>440*Math.pow(2,(m-69)/12);
+      if(lead)this.tone(mf(lead),pat.tempo/1000*.92,'square',.045);
+      if(bass)this.tone(mf(bass),pat.tempo/1000*1.7,'triangle',.09);
+      if(i%2===0)this.noise(.03,.018,0,6000);
+      if(i%8===4)this.noise(.06,.035,0,1800);
+      this.step++;
+    };
+    playStep();
+    this.bgmTimer=setInterval(playStep,pat.tempo);
+  },
+  setBgm(mode){if(this.bgmMode!==mode)this.startBgm(mode);},
+};
+
+/* ---------- 遊戲狀態 ---------- */
+const G={
+  setting:1,credit:1000,bet:0,payout:0,phase:'idle', /* idle|spinning|settling */
+  mode:'normal', /* normal|pending|bigSmall|jac|regSmall */
+  auto:false,fast:false,showMt:false,
+  totalG:0,totalBet:0,totalOut:0,bigCount:0,regCount:0,superCount:0,
+  sinceBig:0,mtDet:0,mtNormal:false,
+  pending:null, /* {type:'big'|'reg',super,rtLeft,alignReady,carry} */
+  bonus:null,   /* {type,super,gamesLeft,jacIn,jacMax,gain,uwanose,carry,fromReg} */
+  jac:null,     /* {gamesLeft,wins} */
+  replayNext:false,lastFlag:null,lastResult:null,
+  battle:null,closeupIdx:0,forceFlag:null,forceSuper:null,
+  spin:null,
+};
+function stageOf(){
+  if(G.mode==='bigSmall'||G.mode==='jac')return G.bonus&&G.bonus.super?'street':'desert';
+  if(G.mtDet>0)return 'street';
+  if(G.mtNormal)return 'guilin';
+  return 'desert';
+}
+const STAGE_NAME={desert:'砂漠',guilin:'桂林',street:'街並・夕景'};
+function stateName(){
+  if(G.mode==='bigSmall')return (G.bonus.super?'超BIG':'通常BIG')+` 殘${G.bonus.gamesLeft}G・JAC ${G.bonus.jacIn}/${G.bonus.jacMax}・獲得${G.bonus.gain}枚`;
+  if(G.mode==='jac')return `JAC GAME 殘${G.jac.gamesLeft}G・入賞${G.jac.wins}/8・獲得${G.bonus.gain}枚`;
+  if(G.mode==='regSmall')return `REG 殘${G.bonus.gamesLeft}G・獲得${G.bonus.gain}枚`;
+  if(G.mode==='pending')return G.pending.alignReady?(G.pending.type==='big'?'BIG圖案連線！':'REG圖案連線！'):`演出用RT 殘${G.pending.rtLeft}G`;
+  if(G.mtDet>0)return 'MONKEY TIME'+(G.showMt?` 殘${G.mtDet}G`:'');
+  if(G.mtNormal)return '通常MT（桂林）'+(G.showMt?'':'');
+  return '通常時';
+}
+function maxBet(){return G.mode==='jac'?1:3;}
+
+/* ---------- 轉輪引擎 ---------- */
+const reelEls=[$('reel0'),$('reel1'),$('reel2')];
+const stripEls=reelEls.map(el=>el.querySelector('.strip'));
+const reelPos=[2,5,9]; /* 中段圖案位置（浮點，單位：コマ） */
+let symH=60;
+function buildReels(){
+  stripEls.forEach((strip,r)=>{
+    let html='';
+    for(let k=0;k<24;k++){
+      const s=STRIPS[r][k%21];
+      html+=`<div class="cell"><span style="display:contents">${symSVG(s)}</span><span class="symLab">${SYM_LAB[s]}</span></div>`;
+    }
+    strip.innerHTML=html;
+  });
+  measureReels();
+}
+function measureReels(){
+  symH=reelEls[0].clientHeight/3||60;
+  document.querySelectorAll('.cell').forEach(c=>c.style.height=symH+'px');
+  renderReels();
+}
+function renderReels(){
+  for(let r=0;r<3;r++){
+    const off=((reelPos[r]-1)%21+21)%21;
+    stripEls[r].style.transform=`translateY(${-off*symH}px)`;
+  }
+}
+const spinState=[null,null,null]; /* {targetPos,fromPos,start,dur,stopping} */
+let rafId=null,lastTs=0,lastRafReal=Date.now();
+function reelLoop(ts){
+  const dt=Math.min(50,ts-(lastTs||ts));lastTs=ts;lastRafReal=Date.now();
+  let active=false;
+  for(let r=0;r<3;r++){
+    const sp=spinState[r];if(!sp)continue;active=true;
+    if(sp.stopping){
+      const t=clamp((ts-sp.start)/sp.dur,0,1);
+      const ease=1-Math.pow(1-t,3);
+      reelPos[r]=sp.fromPos+(sp.targetPos-sp.fromPos)*ease;
+      if(t>=1){reelPos[r]=sp.targetPos;spinState[r]=null;onReelStopped(r);}
+    }else{
+      reelPos[r]+=dt/1000*(G.fast?16:11);
+    }
+  }
+  renderReels();
+  if(active||G.phase==='spinning'){rafId=requestAnimationFrame(reelLoop);}
+  else rafId=null;
+}
+function ensureLoop(){if(!rafId){lastTs=0;rafId=requestAnimationFrame(reelLoop);}}
+function startSpinReels(){
+  for(let r=0;r<3;r++){spinState[r]={stopping:false};reelEls[r].classList.add('spinning');}
+  ensureLoop();
+}
+/* 將轉輪停在中段位置 targetIdx（0-20），滑動距離至少 minSlip コマ */
+function stopReelAt(r,targetIdx,minSlip){
+  const cur=reelPos[r];
+  let target=cur+(minSlip||1.2);
+  const base=Math.ceil(target);
+  let t=base+(((targetIdx-base)%21)+21)%21;
+  if(t<cur+0.6)t+=21;
+  const dist=t-cur;
+  spinState[r]={stopping:true,fromPos:cur,targetPos:t,start:performance.now(),
+    dur:clamp(dist*(G.fast?26:44),140,G.fast?420:760)};
+  reelEls[r].classList.remove('spinning');
+  ensureLoop();
+}
+/* 目押し判定：目標中段位置是否在滑動窗（前方0~4コマ）內 */
+function aimDistance(r,targetIdx){
+  const cur=((reelPos[r]%21)+21)%21;
+  return ((targetIdx-cur)%21+21)%21;
+}
+
+/* ---------- 停輪計畫（內部抽選→圖案拉入） ---------- */
+function findTargets(syms,lineIdx){
+  const off=LINES[lineIdx],res=[];
+  for(let r=0;r<3;r++){
+    const opts=[];
+    for(let t=0;t<21;t++)if(STRIPS[r][((t+off[r])%21+21)%21]===syms[r])opts.push(t);
+    if(!opts.length)return null;
+    res.push(pick(opts));
+  }
+  return res;
+}
+function visibleSym(r,center,rowOff){return STRIPS[r][((center+rowOff)%21+21)%21];}
+function isWinCombo(centers,bet){
+  for(const li of enabledLines(bet)){
+    const off=LINES[li];
+    const syms=[0,1,2].map(r=>visibleSym(r,centers[r],off[r]));
+    if(syms[0]===syms[1]&&syms[1]===syms[2]&&syms[0]!=='CHERRY')return true;
+    if(syms[0]==='R7'&&syms[1]==='R7'&&syms[2]==='BAR')return true;
+  }
+  for(const ro of[-1,0,1])if(visibleSym(0,centers[0],ro)==='CHERRY')return true;
+  return false;
+}
+function hazureTargets(bet){
+  for(let i=0;i<300;i++){
+    const c=[rnd(21),rnd(21),rnd(21)];
+    if(!isWinCombo(c,bet))return c;
+  }
+  return [0,1,2];
+}
+function planForFlag(flag,bet){
+  /* 回傳 {targets:[t,t,t], aim:[bool,bool,bool], line} aim=需目押し */
+  const lines=enabledLines(bet);
+  if(flag==='bell'||flag==='replay'||flag==='jacWin'||flag==='bigBell'||flag==='jacIn'){
+    const sym=flag==='bell'||flag==='bigBell'?'BELL':'REPLAY';
+    const line=flag==='jacWin'?1:pick(lines);
+    return{targets:findTargets([sym,sym,sym],line),aim:[false,false,false],line};
+  }
+  if(flag==='cherry'){
+    const rowOff=bet>=2?pick([-1,1]):0;
+    const opts=[];for(let t=0;t<21;t++)if(visibleSym(0,t,rowOff)==='CHERRY')opts.push(t);
+    const left=pick(opts);
+    let centers;
+    do{centers=[left,rnd(21),rnd(21)];}while(isWinCombo([0,centers[1],centers[2]],bet)&&false);
+    /* 中右避免額外連線（左櫻桃除外） */
+    for(let i=0;i<200;i++){
+      centers=[left,rnd(21),rnd(21)];
+      let bad=false;
+      for(const li of lines){const off=LINES[li];
+        const syms=[0,1,2].map(r=>visibleSym(r,centers[r],off[r]));
+        if(syms[0]===syms[1]&&syms[1]===syms[2]&&syms[0]!=='CHERRY')bad=true;}
+      if(!bad)break;
+    }
+    return{targets:centers,aim:[true,false,false],line:rowOff+1};
+  }
+  if(flag==='water'){
+    const line=pick(lines);
+    return{targets:findTargets(['WATER','WATER','WATER'],line),aim:[true,true,true],line};
+  }
+  if(flag==='alignBig'){
+    const sym=Math.random()<.5?'R7':'B7';
+    const line=bet===1?1:pick(lines);
+    return{targets:findTargets([sym,sym,sym],line),aim:[true,true,true],line,sym};
+  }
+  if(flag==='alignReg'){
+    const syms=Math.random()<.5?['BAR','BAR','BAR']:['R7','R7','BAR'];
+    const line=bet===1?1:pick(lines);
+    return{targets:findTargets(syms,line),aim:[true,true,true],line,sym:syms[0]};
+  }
+  return{targets:hazureTargets(bet),aim:[false,false,false],line:-1};
+}
+/* 評估實際停輪結果 */
+function evaluate(centers,bet){
+  const wins=[];
+  for(const li of enabledLines(bet)){
+    const off=LINES[li];
+    const syms=[0,1,2].map(r=>visibleSym(r,centers[r],off[r]));
+    if(syms[0]===syms[1]&&syms[1]===syms[2])wins.push({sym:syms[0],line:li});
+    else if(syms[0]==='R7'&&syms[1]==='R7'&&syms[2]==='BAR')wins.push({sym:'REG',line:li});
+  }
+  let cherry=false,cherryRow=-1;
+  const rows=bet>=2?[-1,0,1]:[0];
+  for(const ro of rows)if(visibleSym(0,centers[0],ro)==='CHERRY'){cherry=true;cherryRow=ro+1;}
+  return{wins,cherry,cherryRow};
+}
+
+/* ---------- LCD 演出 ---------- */
+let bannerTimer=null;
+function setBanner(main,sub,holdMs){
+  $('lcdBanner').textContent=main||'';
+  $('lcdSub').textContent=sub||'';
+  if(bannerTimer)clearTimeout(bannerTimer);
+  if(holdMs)bannerTimer=setTimeout(()=>setBanner('',''),holdMs);
+}
+function setFx(html){$('lcdFx').innerHTML=html||'';}
+function flashFx(){const f=$('flashFx');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');}
+function shakeLcd(){const l=$('lcd');l.classList.remove('shake');void l.offsetWidth;l.classList.add('shake');}
+function blackoutFx(ms){
+  $('blackout').style.opacity=1;
+  setTimeout(()=>{$('blackout').style.opacity=0;},ms||650);
+}
+function renderStage(){
+  const st=stageOf();
+  $('lcdBg').innerHTML=stageBG(st);
+  $('stageTag').textContent=STAGE_NAME[st]+(G.mtDet>0?'・MONKEY TIME':G.mtNormal?'・通常MT':'');
+  $('stateTag').textContent=stateName();
+  const chars=['wukong','sanzang','wujing','bajie'];
+  $('lcdChars').innerHTML=`<div class="charRow">${chars.map(c=>`<div class="ch">${charSVG(c)}</div>`).join('')}</div>`;
+  $('winLamp').classList.toggle('on',!!(G.mode==='pending'&&G.pending.alignReady)||!!G.winLampOn);
+  $('reelCabinet').classList.toggle('superGlow',!!(G.bonus&&G.bonus.super&&(G.mode==='bigSmall'||G.mode==='jac')));
+}
+const CLOUD_COLOR={bell:'#ffd24d',replay:'#57b7ff',cherry:'#ff9ec4',water:'#37d67a',big:'#ff6a00',reg:'#b48cff',hazure:'#e8e8e8'};
+const SMALL_CHARS=[
+  {id:'dragonfly',name:'蜻蜓',lv:1},{id:'bird',name:'青鳥',lv:1},{id:'bun',name:'肉包',lv:1},
+  {id:'mole',name:'土撥鼠',lv:2},{id:'dragon',name:'龍',lv:3},{id:'sage',name:'仙人',lv:3},
+];
+const CLOSEUP_SEQ=[['bajie','猪八戒'],['wujing','沙悟淨'],['sanzang','三藏法師'],['wukong','孫悟空']];
+const ENEMIES=['ginkaku','kinkaku','gyumaoh'];
+const ENEMY_NAME={ginkaku:'銀角',kinkaku:'金角',gyumaoh:'牛魔王'};
+
+/* 依成立役選擇演出；確定演出只在 BONUS 成立時發生 */
+function choose演出(flag){
+  const bonusPending=(flag==='big'||flag==='reg')||G.mode==='pending';
+  if(G.battle)return{kind:'battle'};
+  const r=Math.random();
+  if(flag==='big'||flag==='reg'){
+    if(r<.55){G.battle={enemy:pick(ENEMIES),hp:100,turns:0,win:true};return{kind:'battle'};}
+    if(r<.70)return{kind:'fan',bonus:true};
+    if(r<.82)return{kind:'roulette',result:'amida'};
+    if(r<.92)return{kind:'cloud',color:CLOUD_COLOR[flag],bonus:true};
+    return{kind:'smallchar',ch:pick(SMALL_CHARS.filter(c=>c.lv===3)),bonus:true};
+  }
+  if(G.mode==='pending'){
+    if(r<.4)return{kind:'closeup'};
+    if(r<.6)return{kind:'gourd',bonus:true};
+    if(r<.8)return{kind:'fan',bonus:true};
+    return{kind:'cloud',color:'#ff6a00',bonus:true};
+  }
+  if(flag==='cherry'||flag==='water'){
+    if(r<.45)return{kind:'cloud',color:CLOUD_COLOR[flag]};
+    if(r<.7)return{kind:'gourd',sym:flag==='cherry'?'CHERRY':'WATER'};
+    return{kind:'smallchar',ch:pick(SMALL_CHARS.filter(c=>c.lv<=2))};
+  }
+  if(flag==='bell'||flag==='replay'){
+    if(r<.22)return{kind:'cloud',color:CLOUD_COLOR[flag]};
+    if(r<.34)return{kind:'smallchar',ch:pick(SMALL_CHARS.filter(c=>c.lv===1))};
+    return{kind:'stage'};
+  }
+  /* 槓龜：偶爾假演出（絕不出現確定演出） */
+  if(r<.07)return{kind:'cloud',color:CLOUD_COLOR.hazure};
+  if(r<.12)return{kind:'roulette',result:'enma'};
+  if(r<.17)return{kind:'gourd',sym:pick(['BELL','REPLAY','CHERRY'])};
+  if(r<.22)return{kind:'smallchar',ch:pick(SMALL_CHARS.filter(c=>c.lv===1))};
+  if(r<.26)return{kind:'fan',bonus:false};
+  if(r<.30){G.battle={enemy:pick(ENEMIES),hp:100,turns:0,win:false};return{kind:'battle'};}
+  return{kind:'stage'};
+}
+function show演出(ev,flag){
+  if(!ev||ev.kind==='stage'){setFx('');return;}
+  if(ev.kind==='cloud'){
+    setFx(`<div class="fxCenter cloudRide" style="width:62%">${cloudSVG(ev.color)}
+      <div style="width:34%;margin:-46% auto 0">${charSVG(ev.bonus?'osaru':'wukong')}</div></div>`);
+    setBanner('筋斗雲演出！',ev.bonus?'悟空突進！發展芭蕉扇…？':'雲的顏色暗示小役…');
+    AudioSys.develop();
+  }else if(ev.kind==='smallchar'){
+    setFx(`<div class="fxCenter popIn"><div style="width:38%;margin:0 auto">${charSVG(ev.ch.id)}</div>
+      <div class="fxBig" style="font-size:clamp(20px,6vw,34px)">${ev.ch.name} 出現！</div></div>`);
+    setBanner(ev.ch.lv===3?'高級角色出現！！':'小角色演出',ev.ch.lv===3?'BONUS 確定！？':'期待度'+'★'.repeat(ev.ch.lv));
+    if(ev.ch.lv===3){AudioSys.fanfare();flashFx();}
+  }else if(ev.kind==='roulette'){
+    const label=ev.result==='amida'?'阿彌陀如來':'閻魔大王';
+    setFx(`<div class="fxCenter popIn"><svg viewBox="0 0 200 200" style="width:44%">
+      <g class="spinWheel"><circle cx="100" cy="100" r="88" fill="#2a1230" stroke="#f5c542" stroke-width="6"/>
+      ${Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="100" y1="100" x2="${100+88*Math.cos(a)}" y2="${100+88*Math.sin(a)}" stroke="#f5c542" stroke-width="3"/>`;}).join('')}
+      <circle cx="100" cy="34" r="17" fill="#ffd24d"/><circle cx="166" cy="100" r="17" fill="#57b7ff"/>
+      <circle cx="100" cy="166" r="17" fill="#8a4a6b"/><circle cx="34" cy="100" r="17" fill="#37d67a"/></g>
+      <path d="M100 2l12 22H88z" fill="#ff3c3c"/></svg>
+      <div class="fxBig" style="font-size:clamp(20px,6vw,34px)">輪盤演出！</div></div>`);
+    setBanner('輪盤演出！',`停在「${label}」…？`);
+    AudioSys.roulette();
+  }else if(ev.kind==='gourd'){
+    const sym=ev.bonus?pick(['R7','B7','BAR']):ev.sym;
+    setFx(`<div class="fxCenter popIn"><div style="display:flex;justify-content:center;align-items:center;gap:8px">
+      <div class="suckIn" style="width:24%">${symSVG(sym)}</div>
+      <div style="width:30%">${gourdSVG()}</div>
+      <div style="width:24%">${charSVG('wukong')}</div></div>
+      <div class="fxBig" style="font-size:clamp(20px,6vw,34px)">葫蘆演出！</div></div>`);
+    setBanner('葫蘆吸入圖案！',ev.bonus?'吸入 BONUS 圖案！看悟空表情…':'剩餘圖案暗示小役成立');
+    AudioSys.suck();
+  }else if(ev.kind==='closeup'){
+    const idx=clamp(G.closeupIdx,0,3);G.closeupIdx++;
+    const [id,name]=CLOSEUP_SEQ[idx];
+    setFx(`<div class="fxCenter popIn"><div style="width:40%;margin:0 auto">${charSVG(id)}</div>
+      <div class="fxBig" style="font-size:clamp(22px,7vw,40px)">${name}！</div></div>`);
+    setBanner('角色特寫發展！','信賴度 '+'★'.repeat(idx+1)+(idx===3?' 孫悟空登場＝期待大！':''));
+    AudioSys.develop();if(idx===3)flashFx();
+  }else if(ev.kind==='fan'){
+    const flames=['#57b7ff','#37d67a','#ffd24d','#ff3c3c'];
+    const fi=ev.bonus?pick([2,3,3]):pick([0,1]);
+    setFx(`<div class="fxCenter popIn"><div style="display:flex;justify-content:center;align-items:flex-end;gap:6px">
+      <div style="width:42%">${fanSVG(flames[fi])}</div>
+      <div style="width:30%">${charSVG(ev.bonus?'osaru':'wukong')}</div></div>
+      <div class="fxBig" style="font-size:clamp(20px,6vw,34px)">芭蕉扇演出！</div></div>`);
+    setBanner('芭蕉扇演出！',ev.bonus?'悟空變身おさる！火焰停在 BONUS 圖案＝確定！':'火焰顏色暗示期待度…');
+    AudioSys.noise(.5,.14,0,1400);AudioSys.develop();
+  }else if(ev.kind==='battle'){
+    const b=G.battle;b.turns++;
+    setFx(`<div class="fxCenter"><div style="display:flex;justify-content:center;align-items:flex-end;gap:4%">
+      <div style="width:30%">${charSVG('wukong')}</div>
+      <div style="width:42%">${charSVG(b.enemy)}</div></div>
+      <div class="hpBar"><div class="hpFill" style="width:${b.hp}%"></div></div>
+      <div class="fxBig" style="font-size:clamp(20px,6vw,34px)">VS ${ENEMY_NAME[b.enemy]}！</div></div>`);
+    setBanner(`戰鬥演出 ${b.turns}G目`,'打倒敵人＝BONUS 確定！（最大5G連續）');
+    AudioSys.hit();shakeLcd();
+  }
+}
+function resolve演出(ev,flag,result){
+  if(!ev)return;
+  if(ev.kind==='battle'&&G.battle){
+    const b=G.battle;
+    if(b.win){
+      b.hp=clamp(b.hp-pick([25,34,50]),0,100);
+      const done=G.mode==='pending'&&G.pending.alignReady;
+      if(done||b.hp<=0||b.turns>=5){
+        b.hp=0;G.battle=null;G.winLampOn=true;
+        setFx(`<div class="fxCenter popIn"><div style="width:36%;margin:0 auto">${charSVG('osaru')}</div>
+          <div class="fxBig">打倒 ${ENEMY_NAME[b.enemy]}！！</div></div>`);
+        setBanner('勝利！！BONUS 確定！','WIN 燈點亮！瞄準 BONUS 圖案！');
+        AudioSys.bigFanfare();flashFx();shakeLcd();
+      }else{
+        show演出({kind:'battle'},flag);
+        setBanner('攻擊命中！',`${ENEMY_NAME[b.enemy]} HP 剩 ${b.hp}%…繼續戰鬥！`);
+      }
+    }else{
+      if(b.turns>=2||Math.random()<.6){
+        G.battle=null;
+        setFx(`<div class="fxCenter popIn"><div style="width:34%;margin:0 auto">${charSVG('osaru')}</div>
+          <div class="fxBig" style="font-size:clamp(22px,7vw,40px)">變身おさる再突入！？</div></div>`);
+        setBanner('敗北…但變身おさる！','再突入期待…（這次先告一段落）');
+        AudioSys.develop();
+      }else{
+        b.hp=clamp(b.hp-20,10,100);show演出({kind:'battle'},flag);
+      }
+    }
+    return;
+  }
+  if(ev.kind==='roulette'){
+    if(ev.result==='amida'){G.winLampOn=true;setBanner('阿彌陀如來停止！！','BONUS 確定！WIN 燈點亮！');AudioSys.fanfare();flashFx();}
+    else setBanner('閻魔大王停止…','槓龜。下一局再戰！');
+  }
+  if(ev.kind==='cloud'&&ev.bonus){setBanner('筋斗雲突進！！','發展芭蕉扇！期待大！');AudioSys.develop();}
+  if(ev.kind==='fan'&&ev.bonus){G.winLampOn=true;setBanner('火焰停在 BONUS 圖案！！','BONUS 確定！');AudioSys.fanfare();flashFx();}
+  if(ev.kind==='smallchar'&&ev.ch.lv===3){G.winLampOn=true;}
+  if(ev.kind==='gourd'&&ev.bonus){setBanner('悟空表情大變化！！','BONUS 期待度 MAX！');}
+}
+
+/* ---------- 內部抽選 ---------- */
+function lotteryNormal(){
+  if(G.forceFlag){
+    const f=G.forceFlag;G.forceFlag=null;
+    if(f==='superBig'){G.forceSuper=true;return 'big';}
+    return f;
+  }
+  const S=SETTINGS[G.setting-1];
+  const table=[['big',1/S.big],['reg',P.reg],['cherry',P.cherry],['water',P.water],
+    ['replay',P.replay],['bell',1/S.bell]];
+  let r=Math.random();
+  for(const [t,p] of table){if(r<p)return t;r-=p;}
+  return 'hazure';
+}
+function lotterySmallOnly(){ /* RT中：不抽BONUS */
+  const S=SETTINGS[G.setting-1];
+  const table=[['cherry',P.cherry],['water',P.water],['replay',P.replay],['bell',1/S.bell]];
+  let r=Math.random();
+  for(const [t,p] of table){if(r<p)return t;r-=p;}
+  return 'hazure';
+}
+function lotteryBigSmall(){
+  let r=Math.random();
+  if(r<P.bigCherry)return 'bigCherry';r-=P.bigCherry;
+  if(r<P.bigWater)return 'bigWater';r-=P.bigWater;
+  if(r<P.bigHazure)return 'bigHazure';
+  return 'belljac';
+}
+function determineSuper(){
+  if(G.forceSuper){G.forceSuper=null;return true;}
+  if(G.mtDet>0)return true;                 /* MT中BIG＝超BIG確定 */
+  if(G.sinceBig>=1500)return true;          /* BIG間1500G以上＝超BIG確定 */
+  const base=SETTINGS[G.setting-1].super;
+  const rate=G.mtNormal?Math.min(.65,base*P.guilinF):base*P.desertF;
+  return Math.random()<rate;
+}
+function rollUwanose(){
+  if(Math.random()>=P.uwanoseQ)return 0;
+  let r=Math.random();
+  for(const [amt,p] of UWANOSE){if(r<p)return amt;r-=p;}
+  return 3;
+}
+function bgmForMode(){
+  if(G.mode==='bigSmall'||G.mode==='jac')return G.bonus&&G.bonus.super?'super':'big';
+  if(G.mode==='regSmall')return 'reg';
+  if(G.mode==='pending')return 'big';
+  if(G.mtDet>0)return 'mt';
+  return 'normal';
+}
+
+/* ---------- UI 更新 ---------- */
+function updateUI(){
+  $('cCredit').textContent=G.credit;
+  $('cPayout').textContent=G.payout;
+  $('cBet').textContent=G.bet;
+  const diff=G.totalOut-G.totalBet;
+  $('cDiff').textContent=(diff>0?'+':'')+diff;
+  $('maxBetLab').textContent=maxBet()+'枚';
+  const idle=G.phase==='idle';
+  $('btnBet').disabled=!idle||G.replayNext||G.bet>=maxBet();
+  $('btnMax').disabled=!idle||G.replayNext||G.bet>=maxBet();
+  $('btnLever').disabled=!idle;
+  $('btnCoin').disabled=!idle;
+  $('btnLever').classList.toggle('needCoin',idle&&G.credit<maxBet()&&G.bet===0&&!G.replayNext);
+  renderStage();
+}
+function setNaviUI(navi){
+  for(let r=0;r<3;r++){
+    const on=navi&&(navi.type==='correct'||navi.type==='jac')&&navi.reel===r;
+    $('stop'+r).classList.toggle('naviTarget',!!on);
+    reelEls[r].classList.toggle('naviTarget',!!on);
+    $('stop'+r).innerHTML=(on?'<span class="arrow">▼</span>':'')+'STOP';
+  }
+  const names=['左','中','右'];
+  if(navi&&navi.type==='correct')
+    $('naviText').innerHTML=`<span class="naviOn">🔥 導航：先按${names[navi.reel]} STOP！15枚役GET</span>`;
+  else if(navi&&navi.type==='jac')
+    $('naviText').innerHTML=`<span class="naviOn">🔥 導航：先按${names[navi.reel]} STOP＝JAC IN！</span>`;
+  else if(navi&&navi.type==='q')
+    $('naviText').innerHTML=`<span class="naviOn">？ 導航：瞄準櫻桃／西瓜！</span>`;
+  else if(G.mode==='bigSmall'||G.mode==='regSmall')
+    $('naviText').textContent='押順3擇：自己選先按哪顆 STOP！（正解15枚役／不正解JAC IN）';
+  else if(G.mode==='pending'&&G.pending.alignReady)
+    $('naviText').textContent='目押し瞄準 BONUS 圖案連線！';
+  else if(G.mode==='jac')
+    $('naviText').textContent='JAC GAME：REPLAY 圖案連線＝15枚！';
+else if(G.phase==='spinning')$('naviText').textContent='轉輪回轉中…按 STOP 停輪！';else
+    $('naviText').textContent=G.replayNext?'REPLAY！免費再遊技，拉桿！':'MAX BET → 拉桿開始！';
+}
+function clearWinCells(){
+  document.querySelectorAll('.winCell').forEach(c=>c.classList.remove('winCell'));
+  $('lineOverlay').innerHTML='';
+}
+function highlightWin(lineIdx,centers){
+  if(lineIdx<0)return;
+  const off=LINES[lineIdx];
+  for(let r=0;r<3;r++){
+    const domIdx=((centers[r]-1)%21+21)%21+off[r]+1;
+    const cell=stripEls[r].children[domIdx];
+    if(cell)cell.classList.add('winCell');
+  }
+  const tops=['16.6%','50%','83.3%'];
+  const line=document.createElement('div');
+  line.className='payLine on';
+  if(lineIdx<=2){line.style.top=tops[lineIdx];}
+  else{
+    line.style.top='50%';line.style.transform=`rotate(${lineIdx===3?14:-14}deg)`;
+  }
+  $('lineOverlay').appendChild(line);
+}
+
+/* ---------- 投幣 / 拉桿 ---------- */
+function addCoin(){
+  AudioSys.init();G.credit+=1000;AudioSys.coin();
+  setBanner('開分 +1000枚','CREDIT '+G.credit,1600);updateUI();
+}
+function pressBet(n){
+  AudioSys.init();
+  if(G.phase!=='idle'||G.replayNext)return;
+  const target=Math.min(maxBet(),G.bet+n);
+  const need=target-G.bet;
+  if(need<=0)return;
+  if(G.credit<need){setBanner('枚數不足！','請按「開分 +1000」補充',2000);AudioSys.miss();return;}
+  G.credit-=need;G.bet=target;G.betPaid=true;AudioSys.coin();updateUI();
+}
+function pressLever(){
+  AudioSys.init();
+  if(G.phase!=='idle')return;
+  if(!G.replayNext&&G.bet===0){
+    const mb=maxBet();
+    if(G.credit<mb){setBanner('枚數不足！','請按「開分 +1000」補充',2200);AudioSys.miss();
+      $('btnCoin').focus();return;}
+    G.credit-=mb;G.bet=mb;G.betPaid=true;AudioSys.coin();
+  }
+  const bet=G.bet;
+  G.phase='spinning';G.payout=0;G.winLampOn=G.winLampOn&&G.mode==='pending';
+  clearWinCells();setFx('');
+  G.totalG++;G.totalBet+=bet;
+  if(G.mode==='normal'||G.mode==='pending')G.sinceBig++;
+  /* 模式別抽選 */
+  let flag,navi=null,correctReel=null;
+  if(G.mode==='normal'){flag=lotteryNormal();}
+  else if(G.mode==='pending'){
+    flag=G.pending.alignReady?(G.pending.type==='big'?'alignBig':'alignReg'):lotterySmallOnly();
+  }
+  else if(G.mode==='bigSmall'||G.mode==='regSmall'){
+    G.bonus.gamesLeft--;
+    flag=lotteryBigSmall();
+    if(flag==='belljac'){
+      correctReel=rnd(3);
+      if(G.mode==='bigSmall'&&G.bonus.super){
+        /* 超BIG：每G導航；殘G＝殘JAC時導航JAC IN，拼最大666枚 */
+        const gLeft=G.bonus.gamesLeft+1,jLeft=G.bonus.jacMax-G.bonus.jacIn;
+        if(gLeft>jLeft)navi={type:'correct',reel:correctReel};
+        else navi={type:'jac',reel:(correctReel+1+rnd(2))%3};
+      }else if(G.mode==='bigSmall'){
+        const r=Math.random();
+        if(r<P.navi)navi={type:'correct',reel:correctReel};
+        else if(r<P.navi+P.qNavi)navi={type:'q'};
+      }
+    }else{
+      navi={type:'q'}; /* 櫻桃/西瓜/槓龜出現？導航 */
+    }
+  }
+  else if(G.mode==='jac'){
+    G.jac.gamesLeft--;
+    flag=Math.random()<P.jacMiss?'jacMiss':'jacWin';
+  }
+  G.lastFlag=flag;
+  const plan=(flag==='belljac')?null:planForFlag(
+    flag==='big'||flag==='reg'||flag==='bigHazure'||flag==='jacMiss'?'hazure':
+    flag==='bigCherry'?'cherry':flag==='bigWater'?'water':flag,bet);
+  /* 演出 */
+  let ev=null;
+  if(G.mode==='normal'||G.mode==='pending'){
+    ev=choose演出(flag);
+    if((flag==='big'||flag==='reg')&&Math.random()<.2){
+      blackoutFx(700); /* 全消燈 */
+      setTimeout(()=>{show演出(ev,flag);AudioSys.bigFanfare();},720);
+    }else show演出(ev,flag);
+    if(G.mode==='pending'&&G.pending.alignReady){
+      setBanner(G.pending.type==='big'?'BIG 圖案を狙え！':'REG 圖案を狙え！','目押し瞄準連線！'+(bet===1?'（1枚掛け連線＝爆發特效！）':''));
+    }
+  }else if(G.mode==='bigSmall'&&G.bonus.super){
+    setFx(`<div class="volcano erupt">${volcanoSVG()}</div>`);
+    setBanner('超BIG！火山導航！',navi&&navi.type==='jac'?'跟從導航 JAC IN，拼最大666枚！':'跟從導航，每G 15枚役！');
+    AudioSys.naviSnd();
+  }else if(navi&&navi.type==='correct'){
+    setFx(`<div class="volcano">${volcanoSVG()}</div>`);
+    setBanner('導航發生！','先按指示的 STOP！');AudioSys.naviSnd();
+  }else if(navi&&navi.type==='q'){
+    setBanner('？ 導航！','瞄準櫻桃／西瓜！超BIG昇格抽選！');AudioSys.qSnd();
+  }else if(G.mode==='jac'){
+    setBanner('JAC GAME！',`殘${G.jac.gamesLeft+1}G・入賞${G.jac.wins}/8`);
+  }else if(G.mode==='bigSmall'||G.mode==='regSmall'){
+    setBanner(G.mode==='bigSmall'?'通常BIG：押順勝負！':'REG：押順勝負！','正解＝15枚役／不正解＝JAC IN');
+  }
+  G.spin={flag,plan,bet,navi,correctReel,ev,stopped:[false,false,false],
+    centers:[null,null,null],firstStop:null,resultType:null,startAt:Date.now(),lastStopAt:0};
+  if(!navi&&(G.mode==='normal'))$('naviText').textContent='轉輪回轉中…按 STOP 停輪！';
+  AudioSys.lever();
+  AudioSys.setBgm(bgmForMode());
+  startSpinReels();
+  for(let r=0;r<3;r++)$('stop'+r).disabled=false;
+  setNaviUI(navi);
+  updateUI();
+}
+
+/* ---------- STOP ---------- */
+function pressStop(r){
+  const sp=G.spin;
+  if(G.phase!=='spinning'||!sp||sp.stopped[r])return;
+  if(sp.firstStop===null){
+    sp.firstStop=r;
+    if(sp.flag==='belljac'){
+      const correct=(r===sp.correctReel);
+      sp.resultType=correct?'bigBell':'jacIn';
+      sp.plan=planForFlag(sp.resultType,sp.bet);
+      if(correct){AudioSys.bellSnd();setBanner('押順正解！15枚役！','鈴鐺連線！');}
+      else{setBanner('JAC IN！','REPLAY 圖案連線，進入 JAC GAME！');AudioSys.replaySnd();}
+    }
+  }
+  const target=sp.plan.targets[r];
+  let chosen=target;
+  if(sp.plan.aim[r]){
+    const d=aimDistance(r,target);
+    if(d>4.2){ /* 目押し失敗：取りこぼし */
+      chosen=null;
+      for(let k=2;k<10;k++){
+        const cand=((Math.round(reelPos[r])+k)%21+21)%21;
+        if(sp.flag==='cherry'||sp.flag==='bigCherry'){
+          if([-1,0,1].some(ro=>visibleSym(0,cand,ro)==='CHERRY'))continue;
+        }
+        chosen=cand;break;
+      }
+      if(chosen===null)chosen=(target+3)%21;
+      sp.missed=true;
+    }
+  }
+  sp.stopped[r]=true;sp.centers[r]=chosen;sp.lastStopAt=Date.now();
+  $('stop'+r).disabled=true;
+  $('stop'+r).classList.remove('naviTarget');
+  reelEls[r].classList.remove('naviTarget');
+  AudioSys.stopSnd();
+  stopReelAt(r,chosen,sp.plan.aim[r]?0.4:1.1);
+  setTimeout(()=>{
+    if(G.phase==='spinning'&&G.spin&&G.spin.stopped.every(Boolean)){
+      for(let i=0;i<3;i++)if(spinState[i]){reelPos[i]=spinState[i].targetPos;spinState[i]=null;}
+      renderReels();onReelStopped(r);
+    }
+  },950);
+}
+function onReelStopped(r){
+  const sp=G.spin;
+  if(!sp||G.phase!=='spinning')return;
+  if(sp.stopped.every(Boolean)&&spinState.every(s=>!s)){
+    G.phase='settling';
+    setTimeout(settle,G.fast?120:280);
+  }
+}
+
+/* ---------- 結算 ---------- */
+function settle(){
+  const sp=G.spin,flag=sp.flag,bet=sp.bet,centers=sp.centers;
+  const ev=evaluate(centers,bet);
+  let payout=0,label='',sub='',isReplay=false;
+  const winSyms=ev.wins.map(w=>w.sym);
+  const modeAtStart=G.mode;
+  let after=null; /* 結算後狀態遷移函數 */
+
+  if(modeAtStart==='normal'||modeAtStart==='pending'&&!G.pending.alignReady){
+    if(flag==='bell'&&winSyms.includes('BELL')){payout=PAY.bell;label='鈴鐺連線！';AudioSys.bellSnd();
+      highlightWin(ev.wins.find(w=>w.sym==='BELL').line,centers);}
+    else if(flag==='replay'&&winSyms.includes('REPLAY')){isReplay=true;label='REPLAY！';sub='免費再遊技';
+      AudioSys.replaySnd();highlightWin(ev.wins.find(w=>w.sym==='REPLAY').line,centers);}
+    else if(flag==='water'){
+      if(winSyms.includes('WATER')){payout=PAY.water;label='西瓜連線！15枚';AudioSys.waterSnd();
+        highlightWin(ev.wins.find(w=>w.sym==='WATER').line,centers);}
+      else{label='西瓜取りこぼし…';sub='目押し時機再抓準一點！';AudioSys.miss();}
+    }
+    else if(flag==='cherry'){
+      if(ev.cherry){payout=PAY.cherry;label='櫻桃！4枚';AudioSys.cherrySnd();highlightWin(ev.cherryRow,centers);}
+      else{label='櫻桃取りこぼし…';AudioSys.miss();}
+    }
+    if(ev.cherry&&flag!=='cherry'&&payout>0)payout+=PAY.cherry;
+    if(flag==='big'||flag==='reg'){
+      label=flag==='big'?'BIG BONUS 成立！！':'REG BONUS 成立！！';
+      const isSuper=flag==='big'?determineSuper():false;
+      const rt=Math.random()<P.rtEnter;
+      after=()=>{
+        G.pending={type:flag,super:isSuper,rtLeft:rt?P.rtMax:0,alignReady:!rt,carry:G.mtDet};
+        G.mode='pending';G.closeupIdx=0;
+        if(!rt){G.winLampOn=true;setBanner(label,'WIN 燈點亮！瞄準 BONUS 圖案！');}
+        else setBanner(label,`演出用RT突入！最大${P.rtMax}G連續演出…`);
+        AudioSys.bigFanfare();flashFx();
+      };
+    }else if(modeAtStart==='pending'){
+      /* RT 中一局結束 */
+      after=()=>{
+        G.pending.rtLeft--;
+        const forceEnd=(flag==='cherry'||flag==='water'||flag==='hazure');
+        if(forceEnd||G.pending.rtLeft<=0){
+          G.pending.alignReady=true;G.winLampOn=true;
+          if(!G.battle)setBanner('BONUS 圖案連線機會！','WIN 燈點亮！目押し瞄準！');
+          AudioSys.fanfare();flashFx();
+        }
+      };
+    }else{
+      /* 通常時 MT 遷移 */
+      after=()=>{
+        if(G.mtDet>0){
+          G.mtDet--;
+          if(G.mtDet<=0){G.mtDet=0;G.mtNormal=true;
+            setBanner('MONKEY TIME 終了…','轉入通常MT（桂林舞台），鈴鐺成立1/2轉落');}
+        }else if(G.mtNormal){
+          if(flag==='bell'&&Math.random()<P.mtFall){G.mtNormal=false;
+            setBanner('通常MT 轉落…','回到砂漠舞台。西瓜成立で再突入期待！');}
+        }else if(flag==='water'&&Math.random()<P.waterToMt){
+          G.mtNormal=true;
+          setBanner('西瓜成立→通常MT突入！','桂林舞台！MT高確率狀態！');AudioSys.uwanose();
+        }
+      };
+    }
+  }
+  else if(modeAtStart==='pending'&&G.pending.alignReady){
+    const isBig=G.pending.type==='big';
+    const aligned=isBig?(winSyms.includes('R7')||winSyms.includes('B7'))
+                       :(winSyms.includes('BAR')||winSyms.includes('REG'));
+    if(aligned){
+      payout=PAY.align;
+      const w=ev.wins.find(w=>['R7','B7','BAR','REG'].includes(w.sym));
+      if(w)highlightWin(w.line,centers);
+      label=isBig?(G.pending.super?'超BIG 開始！！':'通常BIG 開始！！'):'REG 開始！！';
+      sub=isBig?(G.pending.super?'每G導航跟從，最大666枚！':'導航約1/6，押順勝負！'):'JAC 1回，約110枚！';
+      if(bet===1){AudioSys.explosion();shakeLcd();flashFx();sub='1枚掛け連線！爆發！！ '+sub;}
+      else AudioSys.bigFanfare();
+      flashFx();shakeLcd();
+      const pend=G.pending;
+      after=()=>{
+        G.pending=null;G.winLampOn=false;G.battle=null;
+        if(isBig){G.bigCount++;if(pend.super)G.superCount++;}
+        else G.regCount++;
+        G.bonus={type:pend.type,super:pend.super,
+          gamesLeft:isBig?30:12,jacIn:0,jacMax:isBig?3:1,gain:0,uwanose:0,carry:pend.carry};
+        G.mode=isBig?'bigSmall':'regSmall';
+        setFx(pend.super?`<div class="volcano erupt">${volcanoSVG()}</div>`:'');
+        setBanner(label,sub);
+      };
+    }else{
+      label='BONUS 圖案未連線…';sub='下一局再瞄準！（BONUS 不會消失）';AudioSys.miss();
+      after=()=>{G.winLampOn=true;};
+    }
+  }
+  else if(modeAtStart==='bigSmall'||modeAtStart==='regSmall'){
+    const b=G.bonus;
+    let resultType=sp.resultType||flag;
+    if(flag==='belljac'&&sp.resultType==='bigBell'){
+      payout=PAY.bigBell;label='15枚役！鈴鐺連線';AudioSys.bellSnd();
+      const w=ev.wins.find(w=>w.sym==='BELL');if(w)highlightWin(w.line,centers);
+      const up=rollUwanose();
+      if(up>0){b.uwanose+=up;sub=`MONKEY TIME 上乘 +${up}G！`;AudioSys.uwanose();}
+    }else if(flag==='belljac'&&sp.resultType==='jacIn'){
+      payout=PAY.jacIn;label='JAC IN！5枚';AudioSys.replaySnd();
+      const w=ev.wins.find(w=>w.sym==='REPLAY');if(w)highlightWin(w.line,centers);
+      b.jacIn++;
+      after=()=>{G.mode='jac';G.jac={gamesLeft:12,wins:0};
+        setBanner('JAC GAME 開始！','REPLAY 連線＝15枚，8回入賞で終了');};
+    }else if(flag==='bigCherry'){
+      if(ev.cherry){payout=PAY.cherry;label='櫻桃！4枚';AudioSys.cherrySnd();highlightWin(ev.cherryRow,centers);}
+      else{label='櫻桃取りこぼし…';AudioSys.miss();}
+      resultType='cherry';
+    }else if(flag==='bigWater'){
+      if(winSyms.includes('WATER')){payout=PAY.water;label='西瓜連線！15枚';AudioSys.waterSnd();
+        highlightWin(ev.wins.find(w=>w.sym==='WATER').line,centers);}
+      else{label='西瓜取りこぼし…';AudioSys.miss();}
+      resultType='water';
+    }else if(flag==='bigHazure'){
+      label='槓龜…';resultType='hazure';
+    }
+    b.gain+=payout-bet;
+    /* 超BIG昇格抽選（通常BIG・？導航或櫻桃/西瓜/槓龜時） */
+    let shokaku=false;
+    if(modeAtStart==='bigSmall'&&!b.super){
+      const qGame=(sp.navi&&sp.navi.type==='q')||flag!=='belljac';
+      if(qGame){
+        const rate=SHOKAKU[resultType==='bigBell'?'bell':resultType]||0;
+        if(Math.random()<rate)shokaku=true;
+      }
+    }
+    const prevAfter=after;
+    after=()=>{
+      if(prevAfter)prevAfter();
+      if(shokaku&&G.mode==='bigSmall'){
+        b.super=true;AudioSys.shokaku();flashFx();shakeLcd();
+        setFx(`<div class="volcano erupt">${volcanoSVG()}</div>`);
+        setBanner('超BIG 昇格！！','火山噴發！剩餘BIG每G導航！');
+      }
+      if(G.mode==='bigSmall'||G.mode==='regSmall'){
+        if(b.gamesLeft<=0)endBonus();
+      }
+    };
+  }
+  else if(modeAtStart==='jac'){
+    const b=G.bonus;
+    if(flag==='jacWin'){
+      payout=PAY.jac;label='JAC 入賞！15枚';G.jac.wins++;AudioSys.bellSnd();
+      const w=ev.wins.find(w=>w.sym==='REPLAY');if(w)highlightWin(w.line,centers);
+    }else{
+      payout=0;label='JAC 槓龜！！';sub='MONKEY TIME 上乘 +100G！！';
+      b.uwanose+=100;AudioSys.uwanose();flashFx();
+    }
+    b.gain+=payout-bet;
+    after=()=>{
+      if(G.jac.wins>=8||G.jac.gamesLeft<=0){
+        const b2=G.bonus;
+        if(b2.jacIn<b2.jacMax&&b2.gamesLeft>0){
+          G.mode=b2.type==='big'?'bigSmall':'regSmall';G.jac=null;
+          setBanner('JAC 終了','回到小役遊戲！殘'+b2.gamesLeft+'G');
+        }else endBonus();
+      }
+    };
+  }
+
+  G.lastResult={flag,payout,label};
+  resolve演出(sp.ev,flag,G.lastResult);
+  if(label&&!(sp.ev&&sp.ev.kind==='battle'&&G.battle))setBanner(label,sub||(payout>0?`払出 ${payout}枚`:''));
+  else if(label&&modeAtStart!=='normal')setBanner(label,sub||'');
+
+  /* 払出動畫 */
+  G.totalOut+=isReplay?bet:payout;
+  let finished=false;
+  const finish=()=>{
+    if(finished)return;finished=true;
+    if(after)after();
+    G.replayNext=isReplay;
+    if(!isReplay){G.bet=0;G.betPaid=false;}
+    G.phase='idle';G.spin=null;
+    setNaviUI(null);
+    AudioSys.setBgm(bgmForMode());
+    updateUI();
+  };
+  if(payout>0){
+    G.payout=0;updateUI();
+    const dur=G.fast?Math.min(500,payout*22):Math.min(1100,payout*55);
+    const t0=performance.now();let shown=0;
+    const stepFn=()=>{
+      const t=clamp((performance.now()-t0)/dur,0,1);
+      const cur=Math.floor(payout*t);
+      if(cur>shown){G.credit+=cur-shown;AudioSys.payoutCoin(cur);shown=cur;G.payout=cur;updateUI();}
+      if(t<1)requestAnimationFrame(stepFn);
+      else{G.payout=payout;updateUI();setTimeout(finish,G.fast?60:180);}
+    };
+    requestAnimationFrame(stepFn);
+    setTimeout(()=>{if(!finished){if(shown<payout){G.credit+=payout-shown;shown=payout;G.payout=payout;updateUI();}finish();}},dur+700);
+  }else{
+    G.payout=0;updateUI();
+    setTimeout(finish,G.fast?80:260);
+  }
+}
+function endBonus(){
+  const b=G.bonus;if(!b)return;
+  const isBig=b.type==='big';
+  const mt=(isBig?35:5)+b.uwanose+b.carry;
+  G.mtDet=mt;G.mtNormal=false;
+  if(isBig)G.sinceBig=0;
+  G.mode='normal';G.jac=null;
+  const gain=b.gain;G.bonus=null;
+  setFx(`<div class="fxCenter popIn"><div style="width:36%;margin:0 auto">${charSVG('osaru')}</div>
+    <div class="fxBig">${isBig?'BIG':'REG'} 終了！獲得 ${gain}枚</div></div>`);
+  setBanner('MONKEY TIME 突入！',`街並夕景舞台・最低${isBig?35:5}G＋上乘（MT中BIG＝超BIG確定）`);
+  AudioSys.fanfare();flashFx();
+  AudioSys.setBgm('mt');
+}
+
+/* ---------- AUTO 遊玩 ---------- */
+setInterval(()=>{
+if(!G.auto)return;
+if(G.phase==='idle'){
+if(!G.replayNext&&G.bet===0&&G.credit<maxBet())addCoin();
+pressLever();
+}else if(G.phase==='spinning'&&G.spin){
+if(Date.now()-lastRafReal>180){for(let r=0;r<3;r++)if(spinState[r]&&!spinState[r].stopping)reelPos[r]+=0.09*(G.fast?16:11);renderReels();}
+const sp=G.spin;
+let order=[0,1,2];
+if(sp.navi&&(sp.navi.type==='correct'||sp.navi.type==='jac'))
+order=[sp.navi.reel,...order.filter(r=>r!==sp.navi.reel)];
+const now=Date.now();
+for(const r of order){
+if(sp.stopped[r])continue;
+/* 逐一停輪，間隔一段時間；目押し目標等進入滑動窗 */
+const sinceStart=now-sp.startAt;
+const minWait=(G.fast?260:520)+order.indexOf(r)*(G.fast?170:340);
+if(sinceStart<minWait)break;
+if(sp.plan&&sp.plan.aim[r]){
+const d=aimDistance(r,sp.plan.targets[r]);
+if(d>3.6&&sinceStart<minWait+1800)break;
+}
+if(sp.flag==='belljac'&&sp.firstStop!==null&&sp.plan&&sp.plan.aim[r]){/* 不會發生 */}
+pressStop(r);
+break;
+}
+}
+},90);
+
+/* ---------- 數據面板 ---------- */
+function renderStats(){
+const S=SETTINGS[G.setting-1];
+const diff=G.totalOut-G.totalBet;
+const rows=[
+['總G數',G.totalG],['設定',G.setting+'（出玉率 '+S.rtp+'%）'],
+['BIG 次數',G.bigCount+'（超BIG '+G.superCount+'）'],['REG 次數',G.regCount],
+['差枚數',(diff>0?'+':'')+diff],['CREDIT',G.credit],
+['BIG間G數',G.sinceBig],['現在狀態',stateName()],
+['舞台',STAGE_NAME[stageOf()]],
+['MT殘G',G.showMt?(G.mtDet>0?G.mtDet+'G（確定）':G.mtNormal?'通常MT':'—'):'隱藏中'],
+['投入枚數',G.totalBet],['払出枚數',G.totalOut],
+];
+$('statGrid').innerHTML=rows.map(([k,v])=>
+`<div class="statBox"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+}
+
+/* ---------- 玩法頁 ---------- */
+function renderRules(){
+const setRows=SETTINGS.map((s,i)=>`<tr><td>${i+1}</td><td>1/${s.big}</td><td>1/655</td>
+<td>1/${s.bell.toFixed(1)}</td><td>${(s.super*100).toFixed(1)}%</td><td>${s.rtp.toFixed(1)}%</td></tr>`).join('');
+$('rulesBody').innerHTML=`
+<h2>超悟空 玩法說明</h2>
+<p>ELECO 4號機 A類型パチスロ「おさるの超悟空 CY」H5 展示版。3轉輪×3列、3枚掛け5條有效線（上中下＋兩斜線；2枚掛け上中下、1枚掛け中段）。MAX BET → 拉桿 → 左中右 STOP 逐一停輪。櫻桃／西瓜／BONUS 圖案需目押し，時機太差會取りこぼし；AUTO 會自動目押し並跟從導航。</p>
+<h3>設定別確率・出玉率（攻略PDF數據）</h3>
+<table><tr><th>設定</th><th>BIG</th><th>REG</th><th>鈴鐺</th><th>超BIG突入率*</th><th>出玉率</th></tr>${setRows}</table>
+<p class="note">*超BIG突入率為通常時依舞台（砂漠＜桂林＜街並）抽選的基準率；MONKEY TIME 中成立的 BIG 必定超BIG，BIG間1500G以上成立的 BIG 也必定超BIG（無天井）。REG 確率採用 PDF 值 1/655（解析值 1/665.36）。</p>
+<h3>通常小役・配當（3枚掛け）</h3>
+<table><tr><th>役</th><th>確率</th><th>配當</th></tr>
+<tr><td>鈴鐺</td><td>設定別 1/10.6～1/10.1</td><td>9枚</td></tr>
+<tr><td>櫻桃（左轉輪）</td><td>1/64.0</td><td>4枚</td></tr>
+<tr><td>西瓜</td><td>1/120</td><td>15枚</td></tr>
+<tr><td>REPLAY</td><td>1/7.30</td><td>再遊技</td></tr>
+<tr><td>BIG（紅7／青7連線）</td><td>設定別</td><td>15枚＋BIG</td></tr>
+<tr><td>REG（BAR連線／紅7紅7BAR）</td><td>1/655</td><td>15枚＋REG</td></tr></table>
+<p class="note">轉輪配列依攻略PDF第6頁21コマ原樣採用。配當採用解析資料（鈴鐺9／櫻桃4／西瓜15）；PDF役構成表標示鈴鐺7枚・西瓜5枚・櫻桃1枚，與解析值不一致，展示版以解析值調校出玉率，特此註明。</p>
+<h3>雙BIG系統（核心）</h3>
+<p>BIG＝30G小役遊戲＋JAC IN 最多3回。BIG中幾乎每G都是「15枚役／JAC IN」同一フラグ（鈴鐺1/1.0、櫻桃1/5461、西瓜1/8192、槓龜1/16384）：第1停止押順3擇正解→鈴鐺連線15枚役；不正解→REPLAY連線JAC IN（5枚）進入JAC遊戲（12G・8回入賞、1枚掛け、REPLAY連線15枚）。</p>
+<ul>
+<li><b>超BIG</b>：每G押順導航（火山特效＋轉輪框指示先按哪顆），跟從即15枚役；殘G與殘JAC相等時導航改指示JAC IN，最大獲得 <b>666枚</b>。</li>
+<li><b>通常BIG</b>：導航發生率約1/6.4；無導航時自選押順，1/3正解15枚役、2/3為JAC IN，平均約370枚。</li>
+<li><b>？導航</b>：瞄準櫻桃／西瓜，並進行超BIG昇格抽選——櫻桃50.00%、西瓜75.00%、鈴鐺1.17%、JAC IN 1.17%、槓龜100%。昇格後剩餘BIG以超BIG導航消化。</li>
+<li><b>REG</b>：12G小役遊戲＋JAC 1回，平均約110枚。</li>
+</ul>
+<h3>MONKEY TIME（MT）</h3>
+<ul>
+<li>BIG後必定MT（街並夕景・專用BGM），最低35G；REG後最低5G。MT中BIG成立＝超BIG確定，剩餘MT再上乘到下次。</li>
+<li>BIG中鈴鐺獲得時上乘MT繼續G數：3G 70.31%／4G 23.43%／10G 6.25%（上乘抽選發生率60%為展示版推定調校值）。JAC槓龜（1/1820.4）上乘100G。參考平均：超BIG後MT約134G、通常BIG後約39G。</li>
+<li>確定MT消化後轉通常MT（桂林舞台），鈴鐺成立時1/2轉落；通常時西瓜成立64.1%移行通常MT。畫面不顯示剩餘G數，以舞台推測（街並＝MT確定、桂林＝MT高確率、砂漠＝期待薄），數據面板可切換顯示。</li>
+</ul>
+<h3>演出用RT與液晶演出</h3>
+<p>BONUS成立時3/4突入演出用RT（最大5G，RT中不抽BONUS、BONUS圖案不連線；櫻桃／西瓜／槓龜成立強制解除），結束後瞄準BONUS圖案連線（1枚掛け連線有爆發特效）。演出種類：筋斗雲（雲色對應小役）、小角色（仙人／龍＝BONUS確定）、輪盤（阿彌陀如來＝確定、閻魔大王＝槓龜）、葫蘆（吸入圖案）、角色特寫（八戒→沙悟淨→三藏→悟空順序發展）、芭蕉扇（火焰4種、變身おさる）、戰鬥（金角／銀角／牛魔王，最大5G連續，打倒＝確定）、WIN燈、全消燈。</p>
+<h3>展示版推定項目</h3>
+<p class="note">JAC遊戲結構（12G／8回入賞）、上乘抽選發生率、舞台別超BIG突入係數、？導航發生率、演出發生率為依攻略與解析平均值（超BIG約666枚／通常BIG約370枚／MT平均繼續G數／出玉率）調校的推定值。圖形為原創SVG、聲音為WebAudio原創合成，未使用原廠圖檔與原曲旋律。虛擬枚數展示，無真實金錢交易。</p>
+<div class="closeRow"><button class="closeBtn" data-close="rulesModal">關閉</button></div>`;
+bindCloseBtns();
+}
+function bindCloseBtns(){
+document.querySelectorAll('[data-close]').forEach(b=>{
+b.onclick=()=>$(b.dataset.close).classList.remove('open');
+});
+}
+
+/* ---------- 模擬驗證（與遊戲相同參數） ---------- */
+function simulate(setting,N){
+const S=SETTINGS[setting-1];
+let bet=0,out=0,normalG=0,big=0,reg=0,superBig=0,normalBig=0;
+let bigGain=0,superGain=0,normalGain=0,cherry=0,water=0,replay=0,bell=0;
+let mtDet=0,mtNormal=false,sinceBig=0;
+const mtSuper=[],mtNormalArr=[];
+const uwanose=()=>{if(Math.random()>=P.uwanoseQ)return 0;let r=Math.random();
+for(const[a,p]of UWANOSE){if(r<p)return a;r-=p;}return 3;};
+const doJac=uw=>{let wins=0,games=0,gain=0;
+while(games<12&&wins<8){games++;bet+=1;
+if(Math.random()<P.jacMiss)uw.v+=100;else{wins++;out+=15;gain+=15;}}
+return gain-games;};
+const doBig=isSuper=>{
+bet+=3;out+=15;let gain=0;const uw={v:0};
+let jacLeft=3,gamesLeft=30,sup=isSuper;
+while(gamesLeft>0&&jacLeft>0){
+gamesLeft--;bet+=3;let r=Math.random(),type='belljac';
+if(r<P.bigCherry)type='cherry';else if(r<P.bigCherry+P.bigWater)type='water';
+else if(r<P.bigCherry+P.bigWater+P.bigHazure)type='hazure';
+if(type==='cherry'){out+=4;gain+=1;if(!sup&&Math.random()<.5)sup=true;continue;}
+if(type==='water'){out+=15;gain+=12;if(!sup&&Math.random()<.75)sup=true;continue;}
+if(type==='hazure'){gain-=3;if(!sup)sup=true;continue;}
+let correct,q=false;
+if(sup)correct=gamesLeft>=jacLeft;
+else{const nr=Math.random();
+if(nr<P.navi)correct=true;
+else{q=nr<P.navi+P.qNavi;correct=Math.random()<1/3;}}
+if(correct){out+=15;gain+=12;uw.v+=uwanose();
+if(!sup&&q&&Math.random()<SHOKAKU.bell)sup=true;}
+else{out+=5;gain+=2;jacLeft--;gain+=doJac(uw);
+if(!sup&&q&&Math.random()<SHOKAKU.jacIn)sup=true;}
+}
+return{gain,uwanose:uw.v};
+};
+const doReg=()=>{
+bet+=3;out+=15;let gain=0;const uw={v:0};let gamesLeft=12,done=false;
+while(gamesLeft>0&&!done){
+gamesLeft--;bet+=3;let r=Math.random(),type='belljac';
+if(r<P.bigCherry)type='cherry';else if(r<P.bigCherry+P.bigWater)type='water';
+else if(r<P.bigCherry+P.bigWater+P.bigHazure)type='hazure';
+if(type==='cherry'){out+=4;gain+=1;continue;}
+if(type==='water'){out+=15;gain+=12;continue;}
+if(type==='hazure'){gain-=3;continue;}
+if(Math.random()<1/3){out+=15;gain+=12;uw.v+=uwanose();}
+else{out+=5;gain+=2;done=true;gain+=doJac(uw);}
+}
+return{gain,uwanose:uw.v};
+};
+while(normalG<N){
+normalG++;sinceBig++;bet+=3;
+const inDet=mtDet>0,stage=inDet?'street':mtNormal?'guilin':'desert';
+const table=[['big',1/S.big],['reg',P.reg],['cherry',P.cherry],['water',P.water],
+['replay',P.replay],['bell',1/S.bell]];
+let r=Math.random(),type='hazure';
+for(const[t,p]of table){if(r<p){type=t;break;}r-=p;}
+if(type==='bell'){bell++;out+=9;}
+else if(type==='replay'){replay++;out+=3;}
+else if(type==='cherry'){cherry++;out+=4;}
+else if(type==='water'){water++;out+=15;
+if(!inDet&&!mtNormal&&Math.random()<P.waterToMt)mtNormal=true;}
+if(type==='big'||type==='reg'){
+if(Math.random()<P.rtEnter){let rt=P.rtMax;
+while(rt>0){rt--;normalG++;bet+=3;
+const t2=[['cherry',P.cherry],['water',P.water],['replay',P.replay],['bell',1/S.bell]];
+let rr=Math.random(),tt='hazure';
+for(const[t,p]of t2){if(rr<p){tt=t;break;}rr-=p;}
+if(tt==='bell'){bell++;out+=9;}else if(tt==='replay'){replay++;out+=3;}
+else if(tt==='cherry'){cherry++;out+=4;}else if(tt==='water'){water++;out+=15;}
+if(tt==='cherry'||tt==='water'||tt==='hazure')break;}}
+const carry=inDet?mtDet:0;
+if(type==='big'){
+big++;
+let isSuper=inDet||sinceBig>=1500;
+if(!isSuper)isSuper=Math.random()<(stage==='guilin'?Math.min(.65,S.super*P.guilinF):S.super*P.desertF);
+const res=doBig(isSuper);bigGain+=res.gain;
+if(isSuper){superBig++;superGain+=res.gain;mtSuper.push(35+res.uwanose+carry);}
+else{normalBig++;normalGain+=res.gain;mtNormalArr.push(35+res.uwanose+carry);}
+mtDet=35+res.uwanose+carry;mtNormal=false;sinceBig=0;
+}else{
+reg++;const res=doReg();
+mtDet=5+res.uwanose+carry;mtNormal=false;
+}
+continue;
+}
+if(inDet){mtDet--;if(mtDet<=0){mtDet=0;mtNormal=true;}}
+else if(mtNormal&&type==='bell'&&Math.random()<P.mtFall)mtNormal=false;
+}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+return{setting,normalG,rtp:+(out/bet*100).toFixed(2),tableRtp:S.rtp,
+bigDenom:+(normalG/big).toFixed(1),regDenom:+(normalG/reg).toFixed(1),
+superRatio:+(superBig/big*100).toFixed(1),
+bigAvg:+(bigGain/big).toFixed(1),
+superAvg:superBig?+(superGain/superBig).toFixed(1):0,
+normalAvg:normalBig?+(normalGain/normalBig).toFixed(1):0,
+mtStockSuper:+avg(mtSuper).toFixed(1),mtStockNormal:+avg(mtNormalArr).toFixed(1),
+cherryDenom:+(normalG/cherry).toFixed(1),waterDenom:+(normalG/water).toFixed(1),
+replayDenom:+(normalG/replay).toFixed(2),bellDenom:+(normalG/bell).toFixed(2)};
+}
+
+/* ---------- 事件綁定 / 初始化 ---------- */
+function resetGame(){
+Object.assign(G,{credit:1000,bet:0,payout:0,phase:'idle',mode:'normal',
+totalG:0,totalBet:0,totalOut:0,bigCount:0,regCount:0,superCount:0,
+sinceBig:0,mtDet:0,mtNormal:false,pending:null,bonus:null,jac:null,
+replayNext:false,battle:null,closeupIdx:0,winLampOn:false,spin:null});
+setFx('');setBanner('超悟空 出發！','MAX BET → 拉桿，踏上取經之旅！',2600);
+setNaviUI(null);updateUI();AudioSys.setBgm('normal');
+}
+function init(){
+buildReels();
+window.addEventListener('resize',measureReels);
+$('btnCoin').onclick=addCoin;
+$('btnCoin2').onclick=()=>{addCoin();renderStats();};
+$('btnBet').onclick=()=>pressBet(1);
+$('btnMax').onclick=()=>pressBet(3);
+$('btnLever').onclick=pressLever;
+for(let r=0;r<3;r++)$('stop'+r).onclick=()=>{AudioSys.init();pressStop(r);};
+$('settingSel').onchange=e=>{G.setting=+e.target.value;
+setBanner('機台設定 '+G.setting,'BIG 1/'+SETTINGS[G.setting-1].big+'・出玉率 '+SETTINGS[G.setting-1].rtp+'%',2000);};
+$('btnAuto').onclick=e=>{AudioSys.init();G.auto=!G.auto;
+e.currentTarget.classList.toggle('on',G.auto);
+setBanner(G.auto?'AUTO 遊玩開始':'AUTO 停止','',1400);};
+$('btnSpeed').onclick=e=>{G.fast=!G.fast;e.currentTarget.classList.toggle('on',G.fast);};
+$('btnSound').onclick=e=>{AudioSys.init();AudioSys.setEnabled(!AudioSys.enabled);
+e.currentTarget.classList.toggle('on',AudioSys.enabled);};
+$('btnData').onclick=()=>{renderStats();$('dataModal').classList.add('open');};
+$('btnRules').onclick=()=>{renderRules();$('rulesModal').classList.add('open');};
+$('btnMtShow').onclick=e=>{G.showMt=!G.showMt;
+e.currentTarget.textContent='MT殘G：'+(G.showMt?'顯示':'隱藏');renderStats();updateUI();};
+$('btnReset').onclick=()=>{resetGame();renderStats();};
+$('volRange').oninput=e=>AudioSys.setVol(e.target.value/100);
+document.querySelectorAll('.modalBg').forEach(m=>{
+m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');});
+});
+bindCloseBtns();
+document.addEventListener('keydown',e=>{
+if(e.repeat)return;
+if(e.code==='Space'){e.preventDefault();pressLever();}
+else if(e.key==='z'||e.key==='Z')pressStop(0);
+else if(e.key==='x'||e.key==='X')pressStop(1);
+else if(e.key==='c'||e.key==='C')pressStop(2);
+else if(e.key==='b'||e.key==='B')pressBet(1);
+else if(e.key==='m'||e.key==='M')pressBet(3);
+});
+document.addEventListener('pointerdown',()=>AudioSys.init(),{once:true});
+resetGame();
+/* 測試鉤子（驗證稀有流程用） */
+window.__WK__={
+state:()=>({mode:G.mode,phase:G.phase,credit:G.credit,bet:G.bet,totalG:G.totalG,
+bigCount:G.bigCount,regCount:G.regCount,superCount:G.superCount,
+mtDet:G.mtDet,mtNormal:G.mtNormal,sinceBig:G.sinceBig,
+pending:G.pending,bonus:G.bonus,jac:G.jac,lastFlag:G.lastFlag,lastResult:G.lastResult}),
+force:f=>{G.forceFlag=f;},
+lever:pressLever,stop:pressStop,bet:pressBet,coin:addCoin,
+setAuto:on=>{G.auto=!!on;$('btnAuto').classList.toggle('on',G.auto);},
+setFast:on=>{G.fast=!!on;$('btnSpeed').classList.toggle('on',G.fast);},
+setSetting:n=>{G.setting=n;$('settingSel').value=String(n);},
+simulate,
+};
+}
+init();
+</script>
+</body>
+</html>
