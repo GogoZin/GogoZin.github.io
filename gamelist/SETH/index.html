@@ -207,6 +207,7 @@ table.pay .mini svg{width:100%;height:100%}
   .hud-wrap{grid-area:hud}.spin-wrap{grid-area:spin}.side-ctl{grid-area:side;flex-direction:row;flex-wrap:wrap}
   .side-ctl .buy{flex:1 1 100%}
   .side-ctl .auto-row{flex:1}
+  .icon-btn{padding:6px 9px;font-size:13px}
   .spin-btn{width:88px;height:88px;font-size:20px}
   .jackpots{gap:5px}
   .jp-pool .name{font-size:11px}
@@ -225,6 +226,7 @@ table.pay .mini svg{width:100%;height:100%}
 <div class="wrap">
   <header>
     <button class="icon-btn" id="soundBtn" aria-pressed="true" title="音效開關">🔊 音效</button>
+    <button class="icon-btn" id="musicBtn" aria-pressed="true" title="背景音樂開關（古埃及風）">🎵 音樂</button>
     <div class="title"><h1>戰神賽特</h1><div class="sub">STORM OF SETH</div></div>
     <button class="icon-btn" id="turboBtn" aria-pressed="false" title="加速模式">⚡ 加速</button>
     <button class="icon-btn" id="infoBtn" title="玩法與賠付表">ⓘ 玩法</button>
@@ -451,7 +453,7 @@ document.getElementById("chestSvg").innerHTML=CHEST_SVG;
 /* ============ 狀態與保存 ============ */
 var SAVE_KEY="seth-h5-v1";
 var state={
-  balance:START_BALANCE, betIndex:3, sound:true, turbo:false,
+  balance:START_BALANCE, betIndex:3, sound:true, music:true, turbo:false,
   stats:{spins:0,totalBet:0,totalWin:0,maxWin:0,fgTriggers:0}
 };
 try{
@@ -459,7 +461,7 @@ try{
   if(saved && typeof saved.balance==="number"){
     state.balance=saved.balance;
     if(saved.betIndex>=0&&saved.betIndex<BETS.length) state.betIndex=saved.betIndex;
-    state.sound=saved.sound!==false; state.turbo=!!saved.turbo;
+    state.sound=saved.sound!==false; state.music=saved.music!==false; state.turbo=!!saved.turbo;
     if(saved.stats) state.stats=Object.assign(state.stats,saved.stats);
   }
 }catch(e){}
@@ -506,6 +508,242 @@ var sfx={
   chest:function(){ [523,659,784,1046].forEach(function(f,i){ tone(f,.3,"triangle",.11,i*.09); }); },
   bigwin:function(){ [523,659,784,1046,784,1046,1318].forEach(function(f,i){ tone(f,.4,"triangle",.13,i*.13); }); },
   lose:function(){ tone(220,.2,"sine",.05); }
+};
+
+/* ============ 背景音樂（古埃及風，WebAudio 即時合成，原創旋律） ============
+   Hijaz 音階（D–E♭–F♯–G–A–B♭–C）Ney 笛主旋律＋Oud 撥弦＋Beledi 手鼓
+   （Dum–Dum–Tek–Dum–Tek）＋沙鈴＋低音 drone，8 小節無縫循環。
+   lookahead 排程：計時器只負責提前把音排進 AudioContext 時間軸，
+   每個音的發聲時間精確落在節拍上，不會漂移。免費遊戲切緊湊版
+   （較快、鼓點與琶音更密，同調性），BIG WIN 時 ducking 讓出音效。 */
+var BGM_SEMIS=[0,1,4,5,7,8,10]; /* Hijaz 半音級數，0=D4 */
+function bgmFreq(degree){
+  var oct=Math.floor(degree/7), idx=degree-oct*7;
+  var midi=62+oct*12+BGM_SEMIS[idx];
+  return 440*Math.pow(2,(midi-69)/12);
+}
+/* 主旋律：8 小節，每音 [起始16分音符, 音階級數, 長度(16分音符)] */
+var BGM_MELODY=[
+  [[0,4,6],[6,3,2],[8,2,4],[12,1,2],[14,0,2]],
+  [[0,2,6],[6,3,2],[8,4,6],[14,3,2]],
+  [[0,5,6],[6,4,2],[8,6,4],[12,5,2],[14,4,2]],
+  [[0,7,8],[8,6,2],[10,5,2],[12,4,4]],
+  [[0,4,6],[6,3,2],[8,2,4],[12,3,4]],
+  [[0,1,6],[6,2,2],[8,3,4],[12,2,2],[14,1,2]],
+  [[0,0,6],[6,2,2],[8,4,4],[12,7,4]],
+  [[0,6,4],[4,5,2],[6,4,2],[8,3,2],[10,2,2],[12,1,2],[14,0,2]]
+];
+var BGM_ROOTS=[-7,-7,-4,-3,-7,-6,-7,-3]; /* 每小節 Oud 根音級數：D D G A D E♭ D A */
+var bgm={playing:false,timer:null,step:0,nextTime:0,mode:"main",
+         nodes:null,noiseBuf:null,drone:null,scheduledSteps:0,lastNeyFreq:0};
+function bgmStepDur(){ return 60/(bgm.mode==="fg"?112:94)/4; }
+function bgmInitGraph(ctx){
+  if(bgm.nodes) return;
+  var master=ctx.createGain(); master.gain.value=0;
+  var duck=ctx.createGain(); duck.gain.value=1;
+  master.connect(duck); duck.connect(ctx.destination);
+  var bus=ctx.createGain(); bus.gain.value=1; bus.connect(master);
+  /* 簡單 feedback delay 營造神殿空間感 */
+  var delay=ctx.createDelay(1); delay.delayTime.value=0.32;
+  var fb=ctx.createGain(); fb.gain.value=0.34;
+  var send=ctx.createGain(); send.gain.value=0.3;
+  var wetFilter=ctx.createBiquadFilter(); wetFilter.type="lowpass"; wetFilter.frequency.value=1800;
+  var wet=ctx.createGain(); wet.gain.value=0.45;
+  bus.connect(send); send.connect(delay);
+  delay.connect(fb); fb.connect(delay);
+  delay.connect(wetFilter); wetFilter.connect(wet); wet.connect(master);
+  var len=ctx.sampleRate, buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+  for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+  bgm.noiseBuf=buf;
+  bgm.nodes={master:master,duck:duck,bus:bus,delay:delay};
+}
+function bgmNoise(ctx,time,dur,filterType,freq,q,gain,dest){
+  var src=ctx.createBufferSource(); src.buffer=bgm.noiseBuf; src.loop=true;
+  var f=ctx.createBiquadFilter(); f.type=filterType; f.frequency.value=freq; f.Q.value=q||0.8;
+  var g=ctx.createGain();
+  g.gain.setValueAtTime(gain,time);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+dur);
+  src.connect(f); f.connect(g); g.connect(dest);
+  src.start(time); src.stop(time+dur+0.05);
+}
+/* Ney 笛：正弦主體＋八度泛音＋氣聲噪聲，顫音與滑音裝飾 */
+function bgmNey(ctx,freq,time,dur,gain){
+  var g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001,time);
+  g.gain.exponentialRampToValueAtTime(gain,time+0.09);
+  g.gain.setValueAtTime(gain,Math.max(time+0.09,time+dur-0.14));
+  g.gain.exponentialRampToValueAtTime(0.0001,time+dur);
+  g.connect(bgm.nodes.bus);
+  var o=ctx.createOscillator(); o.type="sine";
+  var from=bgm.lastNeyFreq?bgm.lastNeyFreq:freq*0.94;
+  o.frequency.setValueAtTime(from,time);
+  o.frequency.exponentialRampToValueAtTime(freq,time+0.07);
+  var lfo=ctx.createOscillator(); lfo.frequency.value=5.2;
+  var lfoGain=ctx.createGain(); lfoGain.gain.setValueAtTime(0,time);
+  lfoGain.gain.linearRampToValueAtTime(freq*0.006,time+0.35);
+  lfo.connect(lfoGain); lfoGain.connect(o.frequency);
+  o.connect(g); o.start(time); o.stop(time+dur+0.05);
+  lfo.start(time); lfo.stop(time+dur+0.05);
+  var harm=ctx.createOscillator(); harm.type="triangle"; harm.frequency.value=freq*2;
+  var hg=ctx.createGain(); hg.gain.value=0.12;
+  harm.connect(hg); hg.connect(g); harm.start(time); harm.stop(time+dur+0.05);
+  bgmNoise(ctx,time,dur,"bandpass",freq*2,1.2,gain*0.16,bgm.nodes.bus);
+  bgm.lastNeyFreq=freq;
+}
+/* Oud 烏德琴：撥弦快速起音、指數衰減 */
+function bgmOud(ctx,freq,time,gain){
+  var f=ctx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=2300;
+  var g=ctx.createGain();
+  g.gain.setValueAtTime(gain,time);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+0.55);
+  f.connect(g); g.connect(bgm.nodes.bus);
+  [1,2].forEach(function(mult,i){
+    var o=ctx.createOscillator(); o.type=i?"sine":"triangle";
+    o.frequency.value=freq*mult;
+    var og=ctx.createGain(); og.gain.value=i?0.25:1;
+    o.connect(og); og.connect(f); o.start(time); o.stop(time+0.6);
+  });
+}
+/* Doumbek 手鼓：Dum 低音墜音、Tek 高音短噪聲 */
+function bgmDum(ctx,time,gain){
+  var o=ctx.createOscillator(); o.type="sine";
+  o.frequency.setValueAtTime(150,time);
+  o.frequency.exponentialRampToValueAtTime(56,time+0.16);
+  var g=ctx.createGain();
+  g.gain.setValueAtTime(gain,time);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+0.28);
+  o.connect(g); g.connect(bgm.nodes.master);
+  o.start(time); o.stop(time+0.32);
+  bgmNoise(ctx,time,0.05,"lowpass",500,0.7,gain*0.25,bgm.nodes.master);
+}
+function bgmTek(ctx,time,gain){
+  bgmNoise(ctx,time,0.055,"bandpass",2100,1.4,gain,bgm.nodes.master);
+  var o=ctx.createOscillator(); o.type="sine"; o.frequency.value=330;
+  var g=ctx.createGain();
+  g.gain.setValueAtTime(gain*0.5,time);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+0.06);
+  o.connect(g); g.connect(bgm.nodes.master);
+  o.start(time); o.stop(time+0.08);
+}
+function bgmShaker(ctx,time,gain){
+  bgmNoise(ctx,time,0.045,"highpass",6200,0.7,gain,bgm.nodes.master);
+}
+function bgmScheduleStep(step,time){
+  var bar=Math.floor(step/16)%8, s=step%16, inFG=bgm.mode==="fg";
+  var stepDur=bgmStepDur(), root=BGM_ROOTS[bar];
+  /* 主旋律 */
+  BGM_MELODY[bar].forEach(function(note){
+    if(note[0]!==s) return;
+    var dur=note[2]*stepDur*0.96;
+    bgmNey(audioCtx,bgmFreq(note[1]),time,dur,inFG?0.082:0.068);
+    if(inFG){ /* 免遊加八度和聲（不影響主旋律滑音起點） */
+      var savedFreq=bgm.lastNeyFreq;
+      bgmNey(audioCtx,bgmFreq(note[1]+7),time,dur,0.02);
+      bgm.lastNeyFreq=savedFreq;
+    }
+  });
+  /* Oud 伴奏琶音（免遊更密） */
+  var oudMain={0:0,4:4,6:7,8:0,12:4,14:2};
+  var oudFG={0:0,2:7,4:4,6:7,8:0,10:7,12:4,14:7};
+  var oudPat=inFG?oudFG:oudMain;
+  if(s in oudPat){
+    var off=oudPat[s];
+    bgmOud(audioCtx,bgmFreq(root+off),time,off===0?0.075:0.048);
+  }
+  /* Beledi 鼓型 Dum–Dum–Tek–Dum–Tek（免遊加密） */
+  var drumMain={0:"D",2:"D",6:"T",8:"D",12:"T"};
+  var drumFG={0:"D",2:"D",4:"T",6:"T",8:"D",10:"T",12:"T",14:"D"};
+  var drumPat=inFG?drumFG:drumMain;
+  if(s in drumPat){
+    if(drumPat[s]==="D") bgmDum(audioCtx,time,s===14?0.13:0.2);
+    else bgmTek(audioCtx,time,0.075);
+  }
+  /* 沙鈴：主遊戲八分音符、免遊十六分音符 */
+  if(inFG || s%2===0){
+    bgmShaker(audioCtx,time,s%4===2?0.032:0.018);
+  }
+  bgm.scheduledSteps++;
+}
+function bgmTick(){
+  if(!bgm.playing||!audioCtx) return;
+  while(bgm.nextTime<audioCtx.currentTime+0.14){
+    if(bgm.step%16===0){
+      var newMode=fg.active?"fg":"main";
+      if(newMode!==bgm.mode){
+        bgm.mode=newMode;
+        if(bgm.nodes) bgm.nodes.delay.delayTime.setTargetAtTime(
+          newMode==="fg"?0.27:0.32,audioCtx.currentTime,0.1);
+      }
+    }
+    bgmScheduleStep(bgm.step,bgm.nextTime);
+    bgm.nextTime+=bgmStepDur();
+    bgm.step=(bgm.step+1)%128; /* 8 小節 × 16 步 */
+  }
+}
+function bgmStartDrone(ctx){
+  if(bgm.drone) return;
+  var g=ctx.createGain(); g.gain.value=0;
+  g.gain.setTargetAtTime(1,ctx.currentTime,0.8);
+  var f=ctx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=420;
+  f.connect(g); g.connect(bgm.nodes.master);
+  var oscs=[[73.42,"sine",0.05],[110,"sine",0.022],[146.83,"triangle",0.014]].map(function(spec){
+    var o=ctx.createOscillator(); o.type=spec[1]; o.frequency.value=spec[0];
+    var og=ctx.createGain(); og.gain.value=spec[2];
+    o.connect(og); og.connect(f); o.start();
+    return o;
+  });
+  /* 緩慢呼吸感 */
+  var lfo=ctx.createOscillator(); lfo.frequency.value=0.07;
+  var lfoGain=ctx.createGain(); lfoGain.gain.value=90;
+  lfo.connect(lfoGain); lfoGain.connect(f.frequency); lfo.start();
+  bgm.drone={gain:g,oscs:oscs.concat([lfo])};
+}
+function bgmStopDrone(ctx){
+  if(!bgm.drone) return;
+  var d=bgm.drone; bgm.drone=null;
+  d.gain.gain.setTargetAtTime(0,ctx.currentTime,0.12);
+  d.oscs.forEach(function(o){ try{ o.stop(ctx.currentTime+0.6); }catch(e){} });
+}
+function bgmStart(){
+  var ctx=ensureAudio(); if(!ctx||bgm.playing) return;
+  bgmInitGraph(ctx);
+  bgm.playing=true;
+  bgm.mode=fg.active?"fg":"main";
+  bgm.nextTime=ctx.currentTime+0.08;
+  bgm.nodes.master.gain.setTargetAtTime(0.9,ctx.currentTime,0.25);
+  bgmStartDrone(ctx);
+  bgmTick();
+  bgm.timer=setInterval(bgmTick,25);
+}
+function bgmStop(){
+  if(!bgm.playing) return;
+  bgm.playing=false;
+  if(bgm.timer){ clearInterval(bgm.timer); bgm.timer=null; }
+  if(audioCtx&&bgm.nodes){
+    bgm.nodes.master.gain.setTargetAtTime(0,audioCtx.currentTime,0.1);
+    bgmStopDrone(audioCtx);
+  }
+}
+/* 總音效或音樂任一關閉、或頁面在背景時都不播 */
+function bgmSync(fromGesture){
+  var should=state.sound&&state.music&&!document.hidden;
+  if(should&&(fromGesture||audioCtx)) bgmStart();
+  else if(!should) bgmStop();
+}
+function bgmDuck(on){
+  if(!audioCtx||!bgm.nodes) return;
+  bgm.nodes.duck.gain.setTargetAtTime(on?0.22:1,audioCtx.currentTime,0.12);
+}
+/* 首次互動才啟動（瀏覽器自動播放限制）；之後每次互動確保有在播 */
+document.addEventListener("pointerdown",function(){ bgmSync(true); });
+document.addEventListener("keydown",function(){ bgmSync(true); });
+document.addEventListener("visibilitychange",function(){ bgmSync(false); });
+/* 供驗證讀取的狀態（不影響遊戲） */
+window.__sethBGM=function(){
+  return {playing:bgm.playing,mode:bgm.mode,step:bgm.step,
+          scheduledSteps:bgm.scheduledSteps,
+          ctxState:audioCtx?audioCtx.state:"none",
+          music:state.music,sound:state.sound};
 };
 
 /* ============ 可跳過的等待 ============ */
@@ -656,6 +894,8 @@ function updateUI(){
   $("stFg").textContent=fmt(st.fgTriggers);
   $("soundBtn").setAttribute("aria-pressed",state.sound?"true":"false");
   $("soundBtn").textContent=state.sound?"🔊 音效":"🔇 靜音";
+  $("musicBtn").setAttribute("aria-pressed",state.music?"true":"false");
+  $("musicBtn").textContent=state.music?"🎵 音樂":"🎵 音樂關";
   $("turboBtn").setAttribute("aria-pressed",state.turbo?"true":"false");
   var lock=spinning||fg.active||autoRunning;
   $("betMinus").disabled=lock||state.betIndex<=0;
@@ -710,6 +950,7 @@ function showBigWin(amount,betAmt){
     var ov=$("bigWinOverlay");
     $("bigWinWord").textContent=word;
     ov.classList.add("on");
+    bgmDuck(true); /* BGM 降低音量，讓贏分音效突出 */
     sfx.bigwin();
     /* 金幣雨 */
     for(var i=0;i<36;i++){
@@ -727,7 +968,7 @@ function showBigWin(amount,betAmt){
     function finish(){
       if(finished) return; finished=true;
       $("bigWinAmount").textContent=fmt(amount);
-      setTimeout(function(){ ov.classList.remove("on"); ov.removeEventListener("click",finish); resolve(); },state.turbo?150:450);
+      setTimeout(function(){ ov.classList.remove("on"); ov.removeEventListener("click",finish); bgmDuck(false); resolve(); },state.turbo?150:450);
     }
     ov.addEventListener("click",finish);
     (function step(t){
@@ -1017,7 +1258,11 @@ $("autoBtn").addEventListener("click",function(){
   startAuto(parseInt($("autoCount").value,10)||10);
 });
 $("soundBtn").addEventListener("click",function(){
-  state.sound=!state.sound; updateUI(); if(state.sound) sfx.click();
+  state.sound=!state.sound; updateUI(); bgmSync(true); if(state.sound) sfx.click();
+});
+$("musicBtn").addEventListener("click",function(){
+  state.music=!state.music; updateUI(); bgmSync(true); sfx.click();
+  setMessage(state.music?"背景音樂開啟（古埃及風）":"背景音樂關閉");
 });
 $("turboBtn").addEventListener("click",function(){
   state.turbo=!state.turbo; updateUI(); sfx.click();
