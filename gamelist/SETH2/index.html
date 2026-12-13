@@ -1,0 +1,1787 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>風火網路技術-戰神賽特2 覺醒之力</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --gold:#f3c969;--gold2:#b8862b;--gold3:#ffe9a8;--lapis:#16265c;--lapis2:#0b1437;
+  --sand:#e8d5a8;--ink:#fff7e0;--dim:#c9b98a;--red:#e2483d;--panel:rgba(10,16,48,.82);
+  --bottom-pad:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+html,body{height:100%}
+body{
+  margin:0;color:var(--ink);overflow:hidden;
+  font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+  background:
+    radial-gradient(120% 70% at 50% -10%,#3a2a6e 0%,transparent 55%),
+    radial-gradient(90% 60% at 50% 115%,#7a3b12 0%,transparent 60%),
+    linear-gradient(180deg,#0a1030 0%,#131c4e 45%,#1d1440 75%,#0a0a26 100%);
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(1.5px 1.5px at 12% 22%,#ffe9a8 50%,transparent 51%),
+  radial-gradient(1px 1px at 82% 14%,#fff 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 68% 34%,#ffe9a8 50%,transparent 51%),
+  radial-gradient(1px 1px at 28% 8%,#fff 50%,transparent 51%),
+  radial-gradient(1px 1px at 92% 40%,#fff 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 5% 48%,#ffe9a8 50%,transparent 51%);}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:1240px;margin:0 auto;position:relative;z-index:1}
+/* ---------- BANNER ---------- */
+#banner{flex:0 0 auto;text-align:center;padding:6px 8px 2px;position:relative}
+#banner .title{
+  font-family:Georgia,"Noto Serif TC","Songti TC",serif;font-weight:900;letter-spacing:.06em;
+  font-size:clamp(26px,5.2vw,46px);line-height:1.08;
+  background:linear-gradient(180deg,#fff3c4 0%,#f3c969 38%,#a8741a 62%,#ffe9a8 82%,#c9932e 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 rgba(60,35,0,.85)) drop-shadow(0 0 14px rgba(243,201,105,.35));
+}
+#banner .sub{font-size:clamp(9px,1.6vw,12px);letter-spacing:.55em;color:var(--dim);text-indent:.55em;margin-top:1px}
+#banner .wings{position:absolute;top:50%;transform:translateY(-50%);width:clamp(56px,14vw,150px);opacity:.95;pointer-events:none}
+#banner .wings.l{left:6px}#banner .wings.r{right:6px;transform:translateY(-50%) scaleX(-1)}
+/* ---------- JP bar ---------- */
+#jpbar{flex:0 0 auto;display:flex;gap:6px;justify-content:center;padding:4px 8px 2px}
+.jp{flex:1;max-width:230px;background:linear-gradient(180deg,rgba(38,26,84,.9),rgba(12,16,52,.9));
+  border:1px solid rgba(243,201,105,.55);border-radius:9px;padding:3px 6px;text-align:center;
+  box-shadow:inset 0 1px 0 rgba(255,233,168,.35),0 2px 8px rgba(0,0,0,.45)}
+.jp .t{font-size:10px;letter-spacing:.28em;text-indent:.28em;font-weight:800}
+.jp .v{font-size:clamp(13px,2.6vw,19px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15}
+.jp.grand .t{color:#ff8a7a}.jp.major .t{color:#ffd166}.jp.minor .t{color:#8be0ff}.jp.mini .t{color:#a8ffb0}
+.jp.flash{animation:jpflash .45s ease-in-out 6}
+@keyframes jpflash{50%{background:linear-gradient(180deg,#ffe9a8,#f3c969);color:#4a2c00}}
+/* ---------- stage ---------- */
+#stage{flex:1 1 auto;min-height:0;display:flex;align-items:stretch;gap:4px;padding:2px 6px}
+.char{flex:0 0 auto;width:clamp(120px,17vw,205px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
+.char svg{height:100%;max-height:560px;width:auto;max-width:100%;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+.char .idle{animation:bob 3.6s ease-in-out infinite;transform-origin:50% 100%}
+.char.right .idle{animation-delay:-1.8s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.char.cast svg{filter:drop-shadow(0 0 22px rgba(255,215,110,.95)) drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+.char.cast .armCast{transform:rotate(-38deg)}
+.char .armCast{transition:transform .45s cubic-bezier(.2,1.6,.4,1);transform-origin:88% 34%}
+.char.right .armCast{transform-origin:12% 34%}
+.char.right.cast .armCast{transform:rotate(38deg)}
+.char .aura{opacity:0;transition:opacity .4s}
+.char.cast .aura{opacity:1;animation:aurapulse .7s ease-in-out infinite alternate}
+@keyframes aurapulse{from{opacity:.45}to{opacity:1}}
+.char .nameplate{white-space:nowrap;margin-top:2px;
+  font-size:11px;letter-spacing:.3em;text-indent:.3em;color:var(--gold3);
+  background:rgba(8,10,36,.72);border:1px solid rgba(243,201,105,.5);border-radius:20px;padding:2px 10px}
+#boardCol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+#hud{flex:0 0 auto;min-height:30px;display:flex;align-items:center;justify-content:center;gap:8px;padding:2px 4px}
+#hud .pill{display:none;align-items:center;gap:8px;background:var(--panel);border:1px solid rgba(243,201,105,.6);
+  border-radius:20px;padding:3px 14px;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#hud .pill.on{display:inline-flex}
+#hud .pill.awake{border-color:#ffb347;background:linear-gradient(180deg,rgba(96,40,6,.9),rgba(48,16,40,.9));color:#ffe9a8}
+#hud b{color:var(--gold3);font-variant-numeric:tabular-nums}
+#toast{font-size:14px;font-weight:800;color:var(--gold3);text-shadow:0 1px 6px #000;min-height:20px;text-align:center}
+#boardWrap{flex:1 1 auto;min-height:0;display:grid;place-items:center;position:relative}
+#board{position:relative;border-radius:14px;
+  background:
+    linear-gradient(180deg,rgba(70,52,140,.55),rgba(16,20,64,.72)),
+    repeating-linear-gradient(0deg,transparent 0 calc(20% - 1px),rgba(243,201,105,.14) calc(20% - 1px) 20%),
+    repeating-linear-gradient(90deg,transparent 0 calc(16.666% - 1px),rgba(243,201,105,.14) calc(16.666% - 1px) 16.666%);
+  border:2px solid var(--gold2);
+  box-shadow:0 0 0 3px rgba(20,14,50,.9),0 0 0 5px rgba(243,201,105,.35),0 14px 34px rgba(0,0,0,.65),inset 0 0 44px rgba(6,8,40,.75);
+}
+#board.awakeGlow{box-shadow:0 0 0 3px rgba(50,20,10,.9),0 0 0 5px rgba(255,170,60,.75),0 0 34px rgba(255,140,40,.55),0 14px 34px rgba(0,0,0,.65),inset 0 0 44px rgba(60,20,6,.7)}
+.cell{position:absolute;left:0;top:0;width:16.6667%;height:20%;padding:2.2%;
+  transition:transform .38s cubic-bezier(.25,.9,.35,1.08);will-change:transform}
+.cell .sym{width:100%;height:100%;display:grid;place-items:center;border-radius:12%;
+  background:radial-gradient(90% 90% at 50% 32%,rgba(90,110,220,.34),rgba(14,18,58,.55) 72%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -6px 10px rgba(0,0,0,.35)}
+.cell svg{width:92%;height:92%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.cell.win .sym{animation:winpulse .42s ease-in-out infinite alternate;
+  box-shadow:0 0 0 2px var(--gold3),0 0 18px rgba(255,215,110,.95),inset 0 0 16px rgba(255,220,130,.55)}
+@keyframes winpulse{from{transform:scale(1)}to{transform:scale(1.09)}}
+.cell.elim .sym{transition:transform .26s ease-in,opacity .26s ease-in;transform:scale(.1) rotate(24deg);opacity:0}
+.cell.land .sym{animation:land .3s ease-out}
+@keyframes land{0%{transform:scale(1.14,.82)}55%{transform:scale(.96,1.05)}100%{transform:scale(1)}}
+.cell.scatterHit .sym{animation:scatpulse .5s ease-in-out infinite alternate;box-shadow:0 0 0 2px #ffd166,0 0 22px rgba(255,190,60,.95)}
+@keyframes scatpulse{from{transform:scale(1)}to{transform:scale(1.13)}}
+.orb{width:88%;height:88%;border-radius:50%;display:grid;place-items:center;position:relative;
+  font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75);font-variant-numeric:tabular-nums;
+  box-shadow:inset -6px -8px 14px rgba(0,0,0,.45),inset 5px 7px 12px rgba(255,255,255,.5),0 4px 10px rgba(0,0,0,.55)}
+.orb::after{content:"";position:absolute;left:18%;top:10%;width:34%;height:22%;border-radius:50%;
+  background:rgba(255,255,255,.75);filter:blur(2px);transform:rotate(-24deg)}
+.orb.green{background:radial-gradient(circle at 34% 28%,#c8ffd2,#2fbf5a 55%,#0d6e30)}
+.orb.blue{background:radial-gradient(circle at 34% 28%,#c9ecff,#2f8fe8 55%,#0d3f8e)}
+.orb.purple{background:radial-gradient(circle at 34% 28%,#f0ccff,#9b3fe8 55%,#4a0d8e)}
+.orb.red{background:radial-gradient(circle at 34% 28%,#ffd2c2,#f0442e 55%,#8e1206)}
+.orb .locktag{position:absolute;right:-4%;top:-6%;background:#10163e;border:1.5px solid var(--gold);
+  color:var(--gold3);font-size:10px;border-radius:10px;padding:0 5px;line-height:1.5;z-index:2}
+.cell.upgraded .orb{animation:upflash .55s ease-out}
+@keyframes upflash{0%{transform:scale(1)}40%{transform:scale(1.32);filter:brightness(1.9)}100%{transform:scale(1)}}
+.cell.splitNew .orb{animation:splitpop .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes splitpop{0%{transform:scale(0)}100%{transform:scale(1)}}
+#cascadeWin{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(.8);z-index:6;pointer-events:none;
+  font-size:clamp(22px,5vw,40px);font-weight:900;color:var(--gold3);opacity:0;
+  text-shadow:0 2px 0 #7a4d00,0 0 22px rgba(255,190,60,.9);transition:opacity .18s,transform .18s}
+#cascadeWin.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.particle{position:absolute;width:9px;height:9px;border-radius:50%;pointer-events:none;z-index:7;
+  background:radial-gradient(circle at 35% 30%,#fff6cf,#f3c969 60%,#b8862b)}
+/* ---------- controls ---------- */
+#controls{flex:0 0 auto;padding:4px 8px calc(6px + var(--bottom-pad));
+  background:linear-gradient(180deg,rgba(10,14,44,.25),rgba(6,8,32,.88));border-top:1px solid rgba(243,201,105,.35)}
+#ctrlRow{display:flex;align-items:center;gap:8px;max-width:1060px;margin:0 auto}
+.info{flex:1 1 0;min-width:0;background:var(--panel);border:1px solid rgba(243,201,105,.45);border-radius:10px;
+  padding:4px 10px;text-align:center}
+.info .t{font-size:10px;letter-spacing:.3em;text-indent:.3em;color:var(--dim)}
+.info .v{font-size:clamp(15px,3.4vw,22px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info.win .v{color:var(--gold3)}
+.betBtns{display:flex;align-items:center;justify-content:center;gap:6px}
+.roundBtn{width:36px;height:36px;flex:0 0 auto;border-radius:50%;border:1.5px solid var(--gold2);
+  background:radial-gradient(circle at 35% 28%,#4a3a8e,#1a2158 70%);color:var(--gold3);
+  font-size:20px;font-weight:900;cursor:pointer;display:grid;place-items:center;padding:0}
+.roundBtn:active{transform:scale(.93)}
+.roundBtn:disabled{opacity:.35}
+#spinBtn{flex:0 0 auto;width:clamp(76px,15vw,104px);height:clamp(76px,15vw,104px);border-radius:50%;
+  border:3px solid var(--gold);cursor:pointer;color:#4a2c00;position:relative;
+  background:radial-gradient(circle at 35% 26%,#fff3c4,#f3c969 45%,#c9932e 78%,#8a5c12);
+  box-shadow:0 6px 20px rgba(0,0,0,.6),0 0 24px rgba(243,201,105,.45),inset 0 -8px 16px rgba(122,77,0,.55);
+  font-family:inherit;font-weight:900;font-size:clamp(16px,3.6vw,22px);letter-spacing:.14em;text-indent:.14em}
+#spinBtn:active{transform:scale(.95)}
+#spinBtn:disabled{filter:grayscale(.55) brightness(.75);cursor:default}
+#spinBtn .autoLeft{display:block;font-size:11px;letter-spacing:0;text-indent:0;font-weight:800}
+#btnRow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:7px;max-width:1060px;margin-left:auto;margin-right:auto}
+.chip{min-height:38px;border-radius:10px;border:1px solid rgba(243,201,105,.55);cursor:pointer;
+  background:linear-gradient(180deg,rgba(52,40,110,.92),rgba(18,22,66,.92));color:var(--ink);
+  font-family:inherit;font-size:13px;font-weight:800;padding:5px 12px;line-height:1.25}
+.chip small{display:block;font-size:10px;color:var(--gold3);font-weight:700}
+.chip:active{transform:scale(.96)}
+.chip:disabled{opacity:.38;cursor:default}
+.chip.on{background:linear-gradient(180deg,#f3c969,#c9932e);color:#4a2c00}
+.chip.on small{color:#6b4400}
+.chip.buy{border-color:rgba(255,180,90,.8)}
+.chip.buy.immortal{background:linear-gradient(180deg,rgba(120,34,90,.95),rgba(56,14,66,.95))}
+.chip.buy.awake{background:linear-gradient(180deg,rgba(140,62,10,.95),rgba(70,26,44,.95))}
+/* ---------- overlays / modals ---------- */
+.overlay{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(4,6,24,.72);padding:16px}
+.overlay.on{display:grid}
+.bigwin{text-align:center;cursor:pointer;user-select:none}
+.bigwin .tier{font-family:Georgia,"Noto Serif TC",serif;font-size:clamp(44px,11vw,96px);font-weight:900;letter-spacing:.04em;
+  background:linear-gradient(180deg,#fff3c4,#f3c969 45%,#a8741a 70%,#ffe9a8);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 rgba(60,35,0,.9)) drop-shadow(0 0 30px rgba(255,190,60,.65));
+  animation:bwzoom .55s cubic-bezier(.2,1.7,.4,1)}
+@keyframes bwzoom{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.bigwin .amt{font-size:clamp(30px,7vw,58px);font-weight:900;color:#fff;text-shadow:0 2px 14px rgba(255,180,60,.9);font-variant-numeric:tabular-nums}
+.bigwin .hint{color:var(--dim);font-size:12px;margin-top:8px;letter-spacing:.2em}
+.featureIntro{text-align:center;cursor:pointer}
+.featureIntro .ft{font-family:Georgia,"Noto Serif TC",serif;font-size:clamp(36px,9vw,76px);font-weight:900;
+  background:linear-gradient(180deg,#fff3c4,#ffb347 50%,#c95e12 78%,#ffe9a8);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 rgba(60,20,0,.9)) drop-shadow(0 0 34px rgba(255,140,40,.7));
+  animation:bwzoom .55s cubic-bezier(.2,1.7,.4,1)}
+.featureIntro .fs{font-size:clamp(17px,4vw,26px);font-weight:800;color:#fff;margin-top:6px;text-shadow:0 2px 10px #000}
+.modal{background:linear-gradient(180deg,#1b245e,#0d1338);border:1.5px solid var(--gold2);border-radius:16px;
+  max-width:640px;width:100%;max-height:88dvh;overflow:auto;padding:18px 18px 14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.modal h2{margin:0 0 10px;font-size:20px;color:var(--gold3);letter-spacing:.12em}
+.modal h3{margin:16px 0 6px;font-size:15px;color:var(--gold);letter-spacing:.1em}
+.modal p,.modal li{font-size:13.5px;line-height:1.75;color:#f2e8cf}
+.modal ul{margin:4px 0;padding-left:20px}
+.modal table{width:100%;border-collapse:collapse;font-size:13px}
+.modal th,.modal td{border-bottom:1px solid rgba(243,201,105,.22);padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
+.modal th:first-child,.modal td:first-child{text-align:left}
+.modal .symCell{display:flex;align-items:center;gap:8px}
+.modal .symCell svg{width:30px;height:30px}
+.modal .closeRow{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.modal .statGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13.5px}
+.modal .statGrid b{float:right;color:var(--gold3);font-variant-numeric:tabular-nums}
+.modal .hist{font-size:12.5px;max-height:220px;overflow:auto}
+.modal .hist div{display:flex;justify-content:space-between;gap:8px;padding:4px 2px;border-bottom:1px solid rgba(243,201,105,.15)}
+.note{font-size:12px;color:var(--dim);line-height:1.7}
+.chestBox{text-align:center;cursor:pointer}
+.chestBox svg{width:min(240px,60vw);animation:chestshake .5s ease-in-out infinite alternate}
+@keyframes chestshake{from{transform:rotate(-2.4deg)}to{transform:rotate(2.4deg)}}
+.chestBox .amt{font-size:34px;font-weight:900;color:var(--gold3);text-shadow:0 2px 14px rgba(255,180,60,.9)}
+/* ---------- portrait phones ---------- */
+@media (orientation:portrait){
+  .char{width:auto}
+  #stage{flex-direction:column;gap:0;padding:0 6px}
+  #stage>.char{display:none}
+  #boardCol{flex:1 1 auto;min-height:0;width:100%}
+  #charStrip{display:flex;align-items:center;justify-content:space-between;height:172px;flex:0 0 auto;padding:0 2px}
+  #charStrip .char{width:120px;height:172px;overflow:hidden;justify-content:center}
+  #charStrip .char svg{height:168px;max-height:none;flex:0 0 auto}
+  #charStrip .nameplate{display:none}
+  #multPanel{text-align:center;background:var(--panel);border:1px solid rgba(243,201,105,.55);border-radius:12px;padding:5px 14px;min-width:118px}
+  #multPanel .t{font-size:10px;letter-spacing:.3em;text-indent:.3em;color:var(--dim)}
+  #multPanel .v{font-size:24px;font-weight:900;color:var(--gold3);line-height:1.15;font-variant-numeric:tabular-nums}
+  #banner .wings{display:none}
+  #ctrlRow{gap:5px}
+  .info{padding:4px 3px}
+  .info .v{font-size:15px}
+  #ctrlRow .info:nth-child(1),#ctrlRow .info.win{flex:.85 1 0}
+  #ctrlRow .info:nth-child(2){flex:1.35 1 0}
+  #betVal{min-width:40px!important}
+  .roundBtn{width:32px;height:32px;font-size:17px}
+  .betBtns{gap:3px}
+  #spinBtn{width:74px;height:74px;font-size:17px}
+  .chip{min-height:36px;font-size:12px;padding:4px 8px}
+  #btnRow{gap:5px}
+}
+@media (orientation:landscape){
+  #charStrip{display:none}
+  #multPanel{display:none}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #app{display:grid;grid-template:"banner banner" auto "jp jp" auto "stage controls" 1fr / 1fr 308px}
+  #banner{grid-area:banner}#jpbar{grid-area:jp}#stage{grid-area:stage;min-height:0}
+  #controls{grid-area:controls;overflow-y:auto;border-top:none;border-left:1px solid rgba(243,201,105,.35)}
+  #ctrlRow{flex-wrap:wrap}
+  #ctrlRow .info{flex:1 1 30%}
+  #spinBtn{margin:2px auto}
+  #btnRow{justify-content:center}
+  #banner{padding:2px 8px 0}
+  #banner .title{font-size:24px}
+  #banner .sub{display:none}
+  #jpbar{padding:2px 8px 0}
+  .jp{padding:1px 6px}.jp .v{font-size:13px}
+  .char{width:118px}
+  .char .nameplate{display:none}
+  #hud{min-height:24px}
+  #spinBtn{width:72px;height:72px;font-size:16px}
+  .chip{min-height:34px;font-size:12px;padding:3px 9px}
+  #btnRow{margin-top:4px}
+  .info{padding:2px 8px}.info .v{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .char .idle,.cell.win .sym,.cell.scatterHit .sym,.chestBox svg{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="banner">
+    <svg class="wings l" viewBox="0 0 160 60" aria-hidden="true"><g fill="none" stroke="#f3c969" stroke-width="3" stroke-linecap="round"><path d="M156 30 Q100 2 30 8 Q90 16 150 38"/><path d="M156 38 Q104 20 44 28 Q98 32 148 46"/><path d="M156 46 Q112 36 62 44 Q106 46 146 52"/></g><circle cx="152" cy="30" r="7" fill="#f3c969"/></svg>
+    <div class="title">戰神賽特2 覺醒之力</div>
+    <div class="sub">風火網路技術</div>
+    <svg class="wings r" viewBox="0 0 160 60" aria-hidden="true"><g fill="none" stroke="#f3c969" stroke-width="3" stroke-linecap="round"><path d="M156 30 Q100 2 30 8 Q90 16 150 38"/><path d="M156 38 Q104 20 44 28 Q98 32 148 46"/><path d="M156 46 Q112 36 62 44 Q106 46 146 52"/></g><circle cx="152" cy="30" r="7" fill="#f3c969"/></svg>
+  </header>
+
+  <div id="jpbar">
+    <div class="jp mini" id="jpMiniBox"><div class="t">MINI</div><div class="v" id="jpMini">0</div></div>
+    <div class="jp minor" id="jpMinorBox"><div class="t">MINOR</div><div class="v" id="jpMinor">0</div></div>
+    <div class="jp major" id="jpMajorBox"><div class="t">MAJOR</div><div class="v" id="jpMajor">0</div></div>
+    <div class="jp grand" id="jpGrandBox"><div class="t">GRAND</div><div class="v" id="jpGrand">0</div></div>
+  </div>
+
+  <div id="stage">
+    <div id="charStrip">
+      <div class="char left" id="charLStrip"></div>
+      <div id="multPanel"><div class="t">總倍數</div><div class="v" id="multVal">×0</div></div>
+      <div class="char right" id="charRStrip"></div>
+    </div>
+    <div class="char left" id="charL"></div>
+    <div id="boardCol">
+      <div id="hud">
+        <span class="pill" id="featurePill"></span>
+        <span id="toast"></span>
+      </div>
+      <div id="boardWrap">
+        <div id="board"></div>
+        <div id="cascadeWin"></div>
+      </div>
+    </div>
+    <div class="char right" id="charR"></div>
+  </div>
+
+  <div id="controls">
+    <div id="ctrlRow">
+      <div class="info"><div class="t">餘額</div><div class="v" id="balanceVal">0</div></div>
+      <div class="info"><div class="t">押注</div>
+        <div class="betBtns">
+          <button class="roundBtn" id="betMinus" aria-label="減少押注">−</button>
+          <div class="v" id="betVal" style="min-width:64px">100</div>
+          <button class="roundBtn" id="betPlus" aria-label="增加押注">＋</button>
+        </div>
+      </div>
+      <div class="info win"><div class="t">贏分</div><div class="v" id="winVal">0</div></div>
+      <button id="spinBtn">旋轉<span class="autoLeft" id="autoLeft"></span></button>
+    </div>
+    <div id="btnRow">
+      <button class="chip" id="autoBtn">自動</button>
+      <button class="chip" id="turboBtn">加速</button>
+      <button class="chip buy" id="buyFree">購買免費遊戲<small>押注 ×200</small></button>
+      <button class="chip buy awake" id="buyAwake">購買覺醒之力<small>押注 ×500</small></button>
+      <button class="chip buy immortal" id="buyImmortal">購買不朽覺醒<small>押注 ×2000 · 必掉 500x</small></button>
+      <button class="chip" id="addBtn">補充點數</button>
+      <button class="chip" id="musicBtn">🎵 音樂</button>
+      <button class="chip" id="sfxBtn">🔊 音效</button>
+      <button class="chip" id="menuBtn">玩法 / 統計</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div class="overlay" id="modalOverlay"><div class="modal" id="modalBox"></div></div>
+<script>
+/*ENGINE-START*/
+'use strict';
+/* ===== 戰神賽特2 覺醒之力 — 遊戲引擎（純邏輯，無 DOM 相依） =====
+   盤面 6 欄 × 5 列，index = col*5 + row（row 0 為最上）
+   符號：0 荷魯斯之眼 1 權杖 2 弓箭 3 彎刀 4 橘寶石 5 紅寶石 6 紫寶石 7 藍寶石 8 綠寶石
+         9 聖甲蟲SCATTER 10 黃金聖甲蟲 11 力量覺醒(賽特) 12 鎖定覺醒(奈芙蒂絲)
+         13 倍數球 14 JP彩金符號
+   贏分 = (押注/20) × 賠率點數；引擎內部以「點數」計算（押注 20 = 1 倍） */
+var COLS=6, ROWS=5, CELLS=30;
+var PAY_POINTS=[[200,500,1000],[50,200,500],[40,100,300],[30,40,240],[20,30,200],
+                [16,24,160],[10,20,100],[8,18,80],[5,15,40]];
+var SYMBOL_NAMES=['荷魯斯之眼','權杖','弓箭','彎刀','橘寶石','紅寶石','紫寶石','藍寶石','綠寶石'];
+var SCATTER_PAY={4:60,5:100,6:2000};
+var TOTEM_PAY=5;                 /* 覺醒符號 3 個以上賠付點數 */
+var BALL_LADDER=[2,3,4,5,6,8,10,12,15,20,25,50,100,500];
+var BALL_WEIGHTS=[30,20,14,10,7,5,4,3,2.5,2,1.2,0.7,0.35,0.08];
+var REG_WEIGHTS=[4.6,6.6,7.6,9.0,10.0,11.0,12.4,13.8,16.0]; /* 推定調校權重（主遊戲） */
+var REG_WEIGHTS_FEATURE=[4.0,5.8,7.0,8.6,10.0,11.4,13.0,14.6,17.0]; /* 免費盤面權重（推定） */
+var REG_WEIGHTS_AWAKE=[3.2,4.8,6.0,7.6,9.2,10.8,13.0,15.4,19.0]; /* 覺醒盤面權重（推定） */
+var BALL_WEIGHTS_AWAKE=[10,12,12,12,11,9,8,6,5,4,3,1.8,0.8,0.2];
+var BALL_WEIGHTS_FEATURE=[16,15,13,12,10,8,6.5,5,4,3.2,2.2,1.3,0.55,0.12];
+var MAX_WIN_X=81000;
+var BUY_COST={free:200,awake:500,immortal:2000};
+var JP_TIERS=[ /* count>=2 MINI, >=3 MINOR, >=4 MAJOR, >=5 GRAND */
+  {key:'mini', name:'MINI',  need:2, baseX:12,  rate:0.0020, simAvgX:15},
+  {key:'minor',name:'MINOR', need:3, baseX:40,  rate:0.0015, simAvgX:55},
+  {key:'major',name:'MAJOR', need:4, baseX:150, rate:0.0010, simAvgX:220},
+  {key:'grand',name:'GRAND', need:5, baseX:800, rate:0.0006, simAvgX:1200}
+];
+var MYSTERY_CHANCE=0.008;        /* 未中獎時神秘寶箱觸發率（推定） */
+var BALL_UPGRADE_CHANCE=0.15;    /* 每次消除後倍數球升級一階機率（推定） */
+var FEATURE_SPINS=15, FEATURE_CAP=100, RETRIGGER_SPINS=5;
+var IMMORTAL_TOTEM_CHANCE=0.03; /* 不朽覺醒首場強制圖騰機率（推定） */
+
+function ballColor(v){ return v<=5?'green':(v<=10?'blue':(v<=25?'purple':'red')); }
+function drawBallValue(rng,mode){
+  var W=(mode==='awake')?BALL_WEIGHTS_AWAKE:((mode==='free')?BALL_WEIGHTS_FEATURE:BALL_WEIGHTS);
+  var tot=0,i; for(i=0;i<W.length;i++)tot+=W[i];
+  var r=rng()*tot;
+  for(i=0;i<BALL_LADDER.length;i++){ r-=W[i]; if(r<=0)return BALL_LADDER[i]; }
+  return 2;
+}
+function upgradeBallValue(v){
+  var i=BALL_LADDER.indexOf(v);
+  if(i<0||i>=BALL_LADDER.length-1)return v;
+  return BALL_LADDER[i+1];
+}
+/* mode: 'base' | 'free' | 'awake'；opts 可強制特殊符號機率（購買保底用） */
+function specialProbs(mode){
+  if(mode==='awake')return {scatter:0.006,gold:0.018,ball:0.044,jp:0.0016,power:0.034,lock:0.034};
+  if(mode==='free') return {scatter:0.0125,gold:0.0016,ball:0.028,jp:0.0016,power:0,lock:0};
+  return {scatter:0.0125,gold:0.0014,ball:0.0085,jp:0.0016,power:0,lock:0};
+}
+var _cellSeq=1;
+function makeCell(t,rng,mode){ return {id:_cellSeq++,t:t,v:(t===13?drawBallValue(rng,mode):0),lock:0}; }
+function drawCell(rng,mode){
+  var p=specialProbs(mode), r=rng(), acc=0;
+  var specials=[[9,p.scatter],[10,p.gold],[13,p.ball],[14,p.jp],[11,p.power],[12,p.lock]];
+  for(var i=0;i<specials.length;i++){ acc+=specials[i][1]; if(r<acc)return makeCell(specials[i][0],rng,mode); }
+  var RW=(mode==='awake')?REG_WEIGHTS_AWAKE:((mode==='free')?REG_WEIGHTS_FEATURE:REG_WEIGHTS);
+  var tot=0; for(i=0;i<9;i++)tot+=RW[i];
+  var x=(r-acc)/(1-acc)*tot;
+  for(i=0;i<9;i++){ x-=RW[i]; if(x<=0)return makeCell(i,rng,mode); }
+  return makeCell(8,rng,mode);
+}
+/* 產生整盤；opts: {locked:{pos:{v,rounds}}, force500:bool, forceTotem:{t,count}, forceScatter:[types]} */
+function genBoard(rng,mode,opts){
+  opts=opts||{};
+  var board=[],i;
+  for(i=0;i<CELLS;i++)board.push(drawCell(rng,mode));
+  function randPos(used){
+    var pos; do{ pos=Math.floor(rng()*CELLS); }while(used[pos]);
+    used[pos]=1; return pos;
+  }
+  var used={};
+  if(opts.locked){
+    for(var pos in opts.locked){
+      var p=+pos, lk=opts.locked[pos];
+      board[p]={id:_cellSeq++,t:13,v:lk.v,lock:lk.rounds};
+      used[p]=1;
+    }
+  }
+  if(opts.forceScatter){
+    /* 先清除隨機產生的聖甲蟲，確保數量精確 */
+    for(i=0;i<CELLS;i++)if(board[i].t===9||board[i].t===10)board[i]=makeCell(4+Math.floor(rng()*5),rng);
+    for(i=0;i<opts.forceScatter.length;i++){
+      board[randPos(used)]=makeCell(opts.forceScatter[i],rng);
+    }
+  }
+  if(opts.force500){
+    var bp=randPos(used);
+    board[bp]={id:_cellSeq++,t:13,v:500,lock:0};
+  }
+  if(opts.forceTotem){
+    for(i=0;i<opts.forceTotem.count;i++){
+      board[randPos(used)]=makeCell(opts.forceTotem.t,rng);
+    }
+  }
+  return board;
+}
+/* 購買特色的觸發盤面保證：回傳 {board, enterMode} */
+function makeTriggerBoard(kind,rng){
+  var types;
+  if(kind==='free'){
+    /* 200倍：4 個聖甲蟲，有機會含黃金直接覺醒 */
+    types=(rng()<0.20)?[9,9,9,10]:[9,9,9,9];
+  }else{
+    /* 500倍覺醒 / 2000倍不朽：必含至少 1 個黃金聖甲蟲 */
+    types=[9,9,9,10];
+  }
+  var board=genBoard(rng,'base',{forceScatter:types});
+  var gn=types.filter(function(t){return t===10;}).length;
+  return {board:board,enterMode:(gn>=1?'awake':'free'),scatterTypes:types};
+}
+/* 群聚消除判定：8 個以上相同一般符號 */
+function evaluateClusters(board){
+  var counts=[0,0,0,0,0,0,0,0,0],i;
+  for(i=0;i<CELLS;i++)if(board[i].t<9)counts[board[i].t]++;
+  var wins=[],elim=[],points=0;
+  for(var s=0;s<9;s++){
+    var c=counts[s];
+    if(c>=8){
+      var tier=c<10?0:(c<12?1:2);
+      var pts=PAY_POINTS[s][tier];
+      wins.push({sym:s,count:c,points:pts});
+      points+=pts;
+      for(i=0;i<CELLS;i++)if(board[i].t===s)elim.push(i);
+    }
+  }
+  return {wins:wins,elim:elim,points:points,counts:counts};
+}
+function countType(board,t){ var n=0; for(var i=0;i<CELLS;i++)if(board[i].t===t)n++; return n; }
+function ballSum(board){ var s=0; for(var i=0;i<CELLS;i++)if(board[i].t===13)s+=board[i].v; return s; }
+function ballPositions(board){ var a=[]; for(var i=0;i<CELLS;i++)if(board[i].t===13)a.push(i); return a; }
+/* 聖甲蟲結果：mode 決定觸發/加場；回傳 {trigger,enterMode,addSpins,payPoints} */
+function scatterOutcome(mode,sn,gn){
+  if(mode==='base'){
+    if(sn>=4)return {trigger:true,enterMode:(gn>=1?'awake':'free'),addSpins:0,
+                      payPoints:SCATTER_PAY[Math.min(sn,6)]};
+    return {trigger:false,enterMode:null,addSpins:0,payPoints:0};
+  }
+  if(mode==='free'){
+    if(sn>=3)return {trigger:false,enterMode:null,addSpins:RETRIGGER_SPINS,payPoints:0};
+    return {trigger:false,enterMode:null,addSpins:0,payPoints:0};
+  }
+  /* awake：3 個以上黃金聖甲蟲加 5 場 */
+  if(gn>=3)return {trigger:false,enterMode:null,addSpins:RETRIGGER_SPINS,payPoints:0};
+  return {trigger:false,enterMode:null,addSpins:0,payPoints:0};
+}
+/* 加場（總場次上限 100），回傳實際增加場數 */
+function applyRetrigger(feature,add){
+  var room=FEATURE_CAP-feature.total;
+  var real=Math.max(0,Math.min(add,room));
+  feature.total+=real; feature.left+=real;
+  return real;
+}
+/* 倍數分裂：依力量符號數量分三等級，回傳新球顆數（2~6） */
+function splitNewCount(powerCount,rng){
+  var range=powerCount>=5?[4,6]:(powerCount>=4?[3,5]:[2,3]);
+  return range[0]+Math.floor(rng()*(range[1]-range[0]+1));
+}
+/* 倍數鎖定回合數：3個→2、4個→4、5個以上→6（上限6） */
+function lockRoundsFor(lockCount){
+  if(lockCount<3)return 0;
+  return Math.min(6,2+(lockCount-3)*2);
+}
+/* 贏分倍數套用：
+   base ：有贏分且有倍數球 → 贏分 × 盤面倍數
+   free ：盤面倍數加入總倍數（需有贏分），贏分 × 總倍數，總倍數延續後續場次
+   awake：有贏分且有倍數球 → 先加入總倍數，再 贏分 ×（盤面倍數＋總倍數）；
+          有贏分無球 → 贏分 × 總倍數（總倍數為 0 時原贏分） */
+function applyMultiplier(mode,basePoints,bSum,totalMult){
+  var win=basePoints,newTotal=totalMult,applied=1;
+  if(basePoints>0){
+    if(mode==='base'){
+      if(bSum>0){ applied=bSum; win=basePoints*bSum; }
+    }else if(mode==='free'){
+      newTotal=totalMult+bSum;
+      if(newTotal>0){ applied=newTotal; win=basePoints*newTotal; }
+    }else{ /* awake */
+      if(bSum>0){ newTotal=totalMult+bSum; applied=bSum+newTotal; win=basePoints*applied; }
+      else if(totalMult>0){ applied=totalMult; win=basePoints*totalMult; }
+    }
+  }
+  var cap=MAX_WIN_X*20;
+  if(win>cap)win=cap;
+  return {winPoints:win,newTotal:newTotal,applied:applied};
+}
+function jpTierFor(count){
+  var tier=null;
+  for(var i=0;i<JP_TIERS.length;i++)if(count>=JP_TIERS[i].need)tier=JP_TIERS[i];
+  return tier;
+}
+/* 鎖定球回合遞減（每場結束呼叫），回傳新的 locked map */
+function decrementLocked(locked){
+  var out={};
+  for(var pos in locked){
+    var lk=locked[pos];
+    if(lk.rounds>1)out[pos]={v:lk.v,rounds:lk.rounds-1};
+  }
+  return out;
+}
+/* ===== 即時結算一轉（模擬/單元測試用，與 UI 動畫版共用同一套規則函數） =====
+   state: {mode,totalMult,locked:{pos:{v,rounds}}}
+   opts:  {force500,forceTotem,board（指定盤面，測試用）}
+   回傳 outcome 並就地更新 state.totalMult / state.locked */
+function resolveSpinInstant(state,rng,opts){
+  opts=opts||{};
+  var mode=state.mode;
+  var board=opts.board||genBoard(rng,mode,{locked:state.locked,force500:opts.force500,forceTotem:opts.forceTotem});
+  var basePoints=0,cascades=0,guard=0;
+  while(guard++<80){
+    var ev=evaluateClusters(board);
+    if(ev.points<=0)break;
+    basePoints+=ev.points; cascades++;
+    /* 倍數球升級機會 */
+    for(var i=0;i<CELLS;i++){
+      if(board[i].t===13&&rng()<BALL_UPGRADE_CHANCE)board[i].v=upgradeBallValue(board[i].v);
+    }
+    for(var j=0;j<ev.elim.length;j++)board[ev.elim[j]]=drawCell(rng,mode);
+  }
+  var sn=countType(board,9)+countType(board,10);
+  var gn=countType(board,10);
+  var jpCount=countType(board,14);
+  var splitInfo=null,lockInfo=null;
+  if(mode==='awake'){
+    var pc=countType(board,11),lc=countType(board,12);
+    if(pc>=3)basePoints+=TOTEM_PAY;
+    if(lc>=3)basePoints+=TOTEM_PAY;
+    var balls=ballPositions(board);
+    if(pc>=3&&balls.length>0){
+      /* 倍數分裂：隨機選一顆，分裂出多顆相同倍數（取代一般符號） */
+      var src=balls[Math.floor(rng()*balls.length)];
+      var val=board[src].v;
+      var want=splitNewCount(pc,rng),made=0;
+      var cand=[];
+      for(var k=0;k<CELLS;k++)if(board[k].t<9)cand.push(k);
+      while(made<want&&cand.length>0){
+        var idx=Math.floor(rng()*cand.length);
+        board[cand[idx]]={id:_cellSeq++,t:13,v:val,lock:0};
+        cand.splice(idx,1); made++;
+      }
+      splitInfo={value:val,made:made,powerCount:pc};
+    }
+    balls=ballPositions(board);
+    if(lc>=3&&balls.length>0){
+      var rounds=lockRoundsFor(lc);
+      for(var m=0;m<balls.length;m++)board[balls[m]].lock=Math.max(board[balls[m]].lock,rounds);
+      lockInfo={rounds:rounds,lockCount:lc,ballCount:balls.length};
+    }
+  }
+  var bSum=ballSum(board);
+  var applied=applyMultiplier(mode,basePoints,bSum,state.totalMult);
+  state.totalMult=applied.newTotal;
+  var winPoints=applied.winPoints;
+  var so=scatterOutcome(mode,sn,gn);
+  if(mode==='base')winPoints+=so.payPoints;
+  var jpTier=jpTierFor(jpCount),jpWinX=0;
+  if(jpTier){ jpWinX=jpTier.simAvgX; winPoints+=jpWinX*20; }
+  var mysteryX=0;
+  if(mode==='base'&&winPoints<=0&&rng()<MYSTERY_CHANCE){
+    mysteryX=0.5+Math.floor(rng()*6)*0.5; /* 0.5x~3.0x */
+    winPoints+=mysteryX*20;
+  }
+  if(winPoints>MAX_WIN_X*20)winPoints=MAX_WIN_X*20;
+  /* 更新鎖定球：本場結束遞減，含新鎖定的球 */
+  var newLocked={};
+  for(var q=0;q<CELLS;q++){
+    if(board[q].t===13&&board[q].lock>0)newLocked[q]={v:board[q].v,rounds:board[q].lock};
+  }
+  state.locked=decrementLocked(newLocked);
+  return {board:board,basePoints:basePoints,ballSum:bSum,winPoints:winPoints,
+          winX:winPoints/20,cascades:cascades,scatterCount:sn,goldCount:gn,
+          jpCount:jpCount,jpTier:jpTier,jpWinX:jpWinX,mysteryX:mysteryX,
+          split:splitInfo,lock:lockInfo,scatter:so,appliedMult:applied.applied};
+}
+/*ENGINE-END*/
+</script>
+<script>
+/* ===== 原創 SVG 圖形：符號與角色 ===== */
+var SVG_DEFS='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
++'<linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f3c969"/><stop offset="1" stop-color="#a8741a"/></linearGradient>'
++'<linearGradient id="gGoldH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#8a5c12"/></linearGradient>'
++'<radialGradient id="gTeal" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#b8fff2"/><stop offset=".5" stop-color="#1fbfa8"/><stop offset="1" stop-color="#07685c"/></radialGradient>'
++'<linearGradient id="gOrange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3b3"/><stop offset=".5" stop-color="#ff8a2a"/><stop offset="1" stop-color="#c24e04"/></linearGradient>'
++'<linearGradient id="gRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc9c2"/><stop offset=".5" stop-color="#f0442e"/><stop offset="1" stop-color="#8e1206"/></linearGradient>'
++'<linearGradient id="gPurple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0ccff"/><stop offset=".5" stop-color="#9b3fe8"/><stop offset="1" stop-color="#4a0d8e"/></linearGradient>'
++'<linearGradient id="gBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ecff"/><stop offset=".5" stop-color="#2f8fe8"/><stop offset="1" stop-color="#0d3f8e"/></linearGradient>'
++'<linearGradient id="gGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8ffd2"/><stop offset=".5" stop-color="#2fbf5a"/><stop offset="1" stop-color="#0d6e30"/></linearGradient>'
++'<linearGradient id="gBlade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#b9c8e8"/><stop offset="1" stop-color="#5a6f9e"/></linearGradient>'
++'</defs></svg>';
+function gemSVG(grad,shape){
+  var shapes={
+    hex:'<polygon points="50,6 86,28 86,72 50,94 14,72 14,28"/>',
+    diamond:'<polygon points="50,4 88,38 50,96 12,38"/>',
+    pent:'<polygon points="50,5 92,38 76,90 24,90 8,38"/>',
+    drop:'<path d="M50 4 C50 4 88 44 88 64 A38 32 0 1 1 12 64 C12 44 50 4 50 4Z"/>',
+    emerald:'<polygon points="28,10 72,10 90,32 90,68 72,90 28,90 10,68 10,32"/>'
+  };
+  return '<svg viewBox="0 0 100 100"><g fill="url(#'+grad+')" stroke="rgba(255,255,255,.65)" stroke-width="2">'+shapes[shape]+'</g>'
+    +'<path d="M50 12 L50 88 M16 36 L84 36 M50 12 L24 36 M50 12 L76 36" stroke="rgba(255,255,255,.5)" stroke-width="2" fill="none"/>'
+    +'<ellipse cx="36" cy="26" rx="12" ry="6" fill="rgba(255,255,255,.65)" transform="rotate(-24 36 26)"/></svg>';
+}
+function scarabSVG(golden){
+  var body=golden?'url(#gGold)':'url(#gTeal)';
+  var wing=golden?'#ffe9a8':'#7fe8d8';
+  var dark=golden?'#8a5c12':'#054f45';
+  return '<svg viewBox="0 0 100 100">'
+    +(golden?'<circle cx="50" cy="50" r="46" fill="rgba(255,200,70,.28)"/>':'')
+    +'<path d="M46 40 Q10 22 4 48 Q22 58 44 54Z" fill="'+wing+'" opacity=".9"/>'
+    +'<path d="M54 40 Q90 22 96 48 Q78 58 56 54Z" fill="'+wing+'" opacity=".9"/>'
+    +'<path d="M44 58 Q16 62 10 80 Q30 76 45 68Z" fill="'+wing+'" opacity=".65"/>'
+    +'<path d="M56 58 Q84 62 90 80 Q70 76 55 68Z" fill="'+wing+'" opacity=".65"/>'
+    +'<ellipse cx="50" cy="56" rx="17" ry="24" fill="'+body+'" stroke="'+dark+'" stroke-width="2.5"/>'
+    +'<path d="M50 34 L50 78 M38 44 Q50 52 62 44 M37 60 Q50 68 63 60" stroke="'+dark+'" stroke-width="2.2" fill="none"/>'
+    +'<circle cx="50" cy="28" r="10" fill="'+body+'" stroke="'+dark+'" stroke-width="2.5"/>'
+    +'<circle cx="50" cy="12" r="7" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+    +'<path d="M36 70 L24 84 M64 70 L76 84 M34 52 L20 56 M66 52 L80 56" stroke="'+dark+'" stroke-width="3.4" stroke-linecap="round"/>'
+    +(golden?'<path d="M38 20 L42 8 L50 16 L58 8 L62 20Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="1.6"/>':'')
+    +'</svg>';
+}
+var SYMBOL_SVG=[
+ /* 0 荷魯斯之眼 */
+ '<svg viewBox="0 0 100 100"><path d="M6 44 Q50 6 94 44 Q50 76 6 44Z" fill="#f7ead0" stroke="url(#gGoldH)" stroke-width="4"/>'
+ +'<circle cx="50" cy="42" r="15" fill="#173a8e"/><circle cx="50" cy="42" r="7.5" fill="#0a0f2e"/><circle cx="45" cy="37" r="3" fill="#fff"/>'
+ +'<path d="M10 30 Q50 2 92 28" fill="none" stroke="url(#gGoldH)" stroke-width="6" stroke-linecap="round"/>'
+ +'<path d="M36 64 L36 88 M64 62 Q78 78 60 90" fill="none" stroke="url(#gGoldH)" stroke-width="5.5" stroke-linecap="round"/></svg>',
+ /* 1 權杖 */
+ '<svg viewBox="0 0 100 100"><path d="M50 26 L50 78" stroke="url(#gGoldH)" stroke-width="7" stroke-linecap="round"/>'
+ +'<path d="M50 78 L36 94 M50 78 L64 94" stroke="url(#gGoldH)" stroke-width="6" stroke-linecap="round"/>'
+ +'<path d="M38 30 Q34 8 50 4 Q58 12 70 14 L58 24 Q60 34 50 36 Q40 36 38 30Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+ +'<circle cx="52" cy="16" r="3" fill="#8e1206"/><path d="M40 44 L60 44 M40 56 L60 56" stroke="#1fbfa8" stroke-width="5" stroke-linecap="round"/></svg>',
+ /* 2 弓箭 */
+ '<svg viewBox="0 0 100 100"><path d="M30 6 Q74 50 30 94" fill="none" stroke="url(#gGoldH)" stroke-width="7" stroke-linecap="round"/>'
+ +'<path d="M30 6 L30 94" stroke="#e8d5a8" stroke-width="2.4"/>'
+ +'<path d="M14 50 L86 50" stroke="#d9a441" stroke-width="5" stroke-linecap="round"/>'
+ +'<path d="M86 50 L68 40 L72 50 L68 60Z" fill="url(#gBlade)"/>'
+ +'<path d="M14 50 L28 40 L26 50 L28 60Z" fill="#f0442e"/></svg>',
+ /* 3 彎刀 */
+ '<svg viewBox="0 0 100 100"><path d="M28 88 Q16 40 52 14 Q84 0 94 16 Q70 20 56 42 Q42 64 44 84Z" fill="url(#gBlade)" stroke="#5a6f9e" stroke-width="2"/>'
+ +'<path d="M30 84 L18 96" stroke="#7a4d1a" stroke-width="9" stroke-linecap="round"/>'
+ +'<circle cx="34" cy="80" r="6" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+ +'<path d="M44 74 Q40 42 66 22" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="3"/></svg>',
+ gemSVG('gOrange','hex'), gemSVG('gRed','diamond'), gemSVG('gPurple','pent'),
+ gemSVG('gBlue','drop'), gemSVG('gGreen','emerald'),
+ scarabSVG(false), scarabSVG(true),
+ /* 11 力量覺醒：賽特圖騰 */
+ '<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="45" fill="rgba(240,68,46,.20)"/>'
+ +'<path d="M34 34 L28 4 L44 24 M66 34 L72 4 L56 24" fill="#2a2f4a" stroke="url(#gGoldH)" stroke-width="3" stroke-linejoin="round"/>'
+ +'<path d="M32 30 Q50 18 68 30 L64 58 Q58 78 50 84 Q42 78 36 58Z" fill="#3a4066" stroke="url(#gGoldH)" stroke-width="3"/>'
+ +'<path d="M40 62 L60 62 L56 82 Q50 86 44 82Z" fill="#2a2f4a" stroke="url(#gGoldH)" stroke-width="2.4"/>'
+ +'<circle cx="41" cy="44" r="4" fill="#ff5a3c"/><circle cx="59" cy="44" r="4" fill="#ff5a3c"/>'
+ +'<path d="M34 38 L46 41 M66 38 L54 41" stroke="url(#gGold)" stroke-width="3.4" stroke-linecap="round"/>'
+ +'<circle cx="50" cy="70" r="3.4" fill="#f3c969"/></svg>',
+ /* 12 鎖定覺醒：奈芙蒂絲圖騰 */
+ '<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="45" fill="rgba(47,143,232,.20)"/>'
+ +'<path d="M26 96 Q20 34 50 22 Q80 34 74 96 L62 96 Q66 52 50 44 Q34 52 38 96Z" fill="#141a3e" stroke="url(#gGoldH)" stroke-width="2.4"/>'
+ +'<ellipse cx="50" cy="52" rx="15" ry="19" fill="#e8b48c"/>'
+ +'<path d="M35 44 Q50 32 65 44 L65 36 Q50 26 35 36Z" fill="#141a3e"/>'
+ +'<ellipse cx="44" cy="52" rx="3" ry="2" fill="#141a3e"/><ellipse cx="56" cy="52" rx="3" ry="2" fill="#141a3e"/>'
+ +'<path d="M45 64 Q50 67 55 64" stroke="#b04a3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+ +'<path d="M34 26 L66 26 L62 14 L38 14Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+ +'<rect x="41" y="76" width="18" height="15" rx="3" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+ +'<path d="M45 76 v-4 a5 5 0 0 1 10 0 v4" fill="none" stroke="url(#gGoldH)" stroke-width="3.4"/>'
+ +'<circle cx="50" cy="83" r="2.6" fill="#8a5c12"/></svg>',
+ null, /* 13 倍數球用 HTML orb */
+ /* 14 JP 彩金 */
+ '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="url(#gGold)" stroke="#8a5c12" stroke-width="3"/>'
+ +'<circle cx="50" cy="50" r="35" fill="none" stroke="#8a5c12" stroke-width="2" stroke-dasharray="4 4"/>'
+ +'<text x="50" y="60" text-anchor="middle" font-size="30" font-weight="900" fill="#7a4d00" font-family="Georgia,serif">JP</text>'
+ +'<path d="M28 30 Q50 18 72 30" fill="none" stroke="#8a5c12" stroke-width="3"/></svg>'
+];
+function sethSVG(p){
+  return '<svg viewBox="0 0 200 340" preserveAspectRatio="xMidYMin meet" role="img" aria-label="戰神賽特">'
+  +'<defs><linearGradient id="'+p+'skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a3a"/><stop offset="1" stop-color="#5e3a22"/></linearGradient>'
+  +'<linearGradient id="'+p+'cloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7ead0"/><stop offset="1" stop-color="#d9c49a"/></linearGradient></defs>'
+  +'<g class="idle">'
+  +'<ellipse class="aura" cx="100" cy="170" rx="92" ry="160" fill="rgba(255,170,60,.20)"/>'
+  /* 腿與裙 */
+  +'<path d="M78 252 L72 332 L92 332 L97 268 L104 268 L110 332 L130 332 L124 252Z" fill="url(#'+p+'skin)"/>'
+  +'<path d="M66 196 L136 196 L128 262 L102 252 L74 262Z" fill="url(#'+p+'cloth)" stroke="#b8862b" stroke-width="2.5"/>'
+  +'<path d="M66 196 L136 196 L134 214 L68 214Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+  +'<path d="M96 214 L106 214 L104 250 L98 250Z" fill="#1fbfa8"/>'
+  /* 軀幹 */
+  +'<path d="M64 108 Q100 92 136 108 L130 198 L70 198Z" fill="url(#'+p+'skin)"/>'
+  +'<path d="M72 128 Q88 118 98 130 Q88 142 74 140Z M128 128 Q112 118 102 130 Q112 142 126 140Z" fill="rgba(0,0,0,.18)"/>'
+  +'<path d="M100 140 L100 192 M82 158 L118 158 M84 176 L116 176" stroke="rgba(0,0,0,.22)" stroke-width="3" fill="none"/>'
+  /* 寬領 */
+  +'<path d="M62 104 Q100 128 138 104 L132 126 Q100 148 68 126Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+  +'<path d="M70 118 Q100 138 130 118" fill="none" stroke="#1fbfa8" stroke-width="5"/>'
+  +'<circle cx="100" cy="134" r="8" fill="#f0442e" stroke="url(#gGold)" stroke-width="3"/>'
+  /* 左臂（垂放） */
+  +'<path d="M66 112 Q44 140 46 186 L58 188 Q60 150 74 126Z" fill="url(#'+p+'skin)"/>'
+  +'<circle cx="52" cy="192" r="9" fill="url(#'+p+'skin)"/>'
+  +'<rect x="42" y="168" width="17" height="10" rx="4" fill="url(#gGold)" transform="rotate(8 50 173)"/>'
+  /* 右臂施法（armCast）＋權杖 */
+  +'<g class="armCast"><path d="M134 112 Q162 128 168 160 L156 168 Q146 142 126 126Z" fill="url(#'+p+'skin)"/>'
+  +'<rect x="150" y="146" width="17" height="10" rx="4" fill="url(#gGold)" transform="rotate(-32 158 151)"/>'
+  +'<path d="M166 96 L158 252" stroke="url(#gGoldH)" stroke-width="7" stroke-linecap="round"/>'
+  +'<path d="M158 252 L146 272 M158 252 L170 272" stroke="url(#gGoldH)" stroke-width="6" stroke-linecap="round"/>'
+  +'<path d="M154 100 Q150 76 166 70 Q172 80 184 82 L172 92 Q174 104 164 106 Q156 106 154 100Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+  +'<circle cx="168" cy="84" r="3" fill="#f0442e"/>'
+  +'<circle class="aura" cx="166" cy="88" r="24" fill="rgba(255,210,110,.55)"/></g>'
+  /* 賽特獸首 */
+  +'<path d="M76 62 L64 4 L92 38 M124 62 L136 4 L108 38" fill="#2a2f4a" stroke="url(#gGoldH)" stroke-width="3.5" stroke-linejoin="round"/>'
+  +'<path d="M72 52 Q100 34 128 52 L122 92 Q114 116 100 122 Q86 116 78 92Z" fill="#3a4066" stroke="url(#gGoldH)" stroke-width="3"/>'
+  +'<path d="M86 92 L114 92 L108 120 Q100 126 92 120Z" fill="#2a2f4a" stroke="url(#gGoldH)" stroke-width="2.5"/>'
+  +'<circle cx="87" cy="70" r="4.5" fill="#ff5a3c"/><circle cx="113" cy="70" r="4.5" fill="#ff5a3c"/>'
+  +'<path d="M76 60 L94 66 M124 60 L106 66" stroke="url(#gGold)" stroke-width="4.5" stroke-linecap="round"/>'
+  +'<circle cx="100" cy="104" r="4" fill="#f3c969"/>'
+  +'<path d="M78 44 Q100 32 122 44 L120 54 Q100 44 80 54Z" fill="url(#gGold)"/>'
+  +'</g></svg>';
+}
+function nephthysSVG(p){
+  return '<svg viewBox="0 0 200 340" preserveAspectRatio="xMidYMin meet" role="img" aria-label="女神奈芙蒂絲">'
+  +'<defs><linearGradient id="'+p+'skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c49b"/><stop offset="1" stop-color="#d99a68"/></linearGradient>'
+  +'<linearGradient id="'+p+'dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8fe8"/><stop offset=".55" stop-color="#173a8e"/><stop offset="1" stop-color="#0d1c52"/></linearGradient>'
+  +'<linearGradient id="'+p+'hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232a52"/><stop offset="1" stop-color="#0a0f2e"/></linearGradient></defs>'
+  +'<g class="idle">'
+  +'<ellipse class="aura" cx="100" cy="170" rx="92" ry="160" fill="rgba(110,190,255,.20)"/>'
+  /* 羽翼 */
+  +'<path d="M76 120 Q18 84 8 30 Q52 44 80 84Z" fill="rgba(127,232,216,.5)" stroke="rgba(243,201,105,.7)" stroke-width="2"/>'
+  +'<path d="M124 120 Q182 84 192 30 Q148 44 120 84Z" fill="rgba(127,232,216,.5)" stroke="rgba(243,201,105,.7)" stroke-width="2"/>'
+  +'<path d="M74 150 Q26 132 12 96 Q52 104 78 126Z" fill="rgba(127,232,216,.35)"/>'
+  +'<path d="M126 150 Q174 132 188 96 Q148 104 122 126Z" fill="rgba(127,232,216,.35)"/>'
+  /* 長髮 */
+  +'<path d="M62 210 Q52 84 100 62 Q148 84 138 210 L122 210 Q128 120 100 104 Q72 120 78 210Z" fill="url(#'+p+'hair)"/>'
+  /* 禮服 */
+  +'<path d="M76 128 Q100 118 124 128 L132 196 Q142 268 150 334 L50 334 Q58 268 68 196Z" fill="url(#'+p+'dress)" stroke="rgba(243,201,105,.65)" stroke-width="2"/>'
+  +'<path d="M68 196 Q100 210 132 196 L136 220 Q100 234 64 220Z" fill="url(#gGold)" opacity=".92"/>'
+  +'<path d="M84 236 Q80 286 76 330 M116 236 Q120 286 124 330" stroke="rgba(255,255,255,.22)" stroke-width="4" fill="none"/>'
+  +'<path d="M76 128 Q100 142 124 128 L122 146 Q100 158 78 146Z" fill="url(#gGold)"/>'
+  +'<circle cx="100" cy="150" r="7" fill="#1fbfa8" stroke="url(#gGold)" stroke-width="3"/>'
+  /* 右臂垂放 */
+  +'<path d="M124 132 Q146 158 144 200 L132 202 Q130 166 116 144Z" fill="url(#'+p+'skin)"/>'
+  +'<circle cx="138" cy="206" r="8.5" fill="url(#'+p+'skin)"/>'
+  +'<rect x="130" y="182" width="16" height="9" rx="4" fill="url(#gGold)" transform="rotate(-6 138 186)"/>'
+  /* 左臂施法（armCast） */
+  +'<g class="armCast"><path d="M76 132 Q48 146 40 178 L52 186 Q58 160 84 144Z" fill="url(#'+p+'skin)"/>'
+  +'<rect x="42" y="164" width="16" height="9" rx="4" fill="url(#gGold)" transform="rotate(30 50 168)"/>'
+  +'<circle cx="42" cy="186" r="9" fill="url(#'+p+'skin)"/>'
+  +'<circle class="aura" cx="42" cy="186" r="26" fill="rgba(140,220,255,.55)"/>'
+  +'<path class="aura" d="M42 158 L47 176 L65 176 L51 187 L56 205 L42 194 L28 205 L33 187 L19 176 L37 176Z" fill="#c9ecff"/></g>'
+  /* 臉 */
+  +'<ellipse cx="100" cy="92" rx="27" ry="33" fill="url(#'+p+'skin)"/>'
+  +'<path d="M73 86 Q76 58 100 56 Q124 58 127 86 Q118 68 100 68 Q82 68 73 86Z" fill="url(#'+p+'hair)"/>'
+  +'<ellipse cx="89" cy="94" rx="4.6" ry="3" fill="#141a3e"/><ellipse cx="111" cy="94" rx="4.6" ry="3" fill="#141a3e"/>'
+  +'<path d="M82 86 Q89 82 96 86 M104 86 Q111 82 118 86" stroke="#141a3e" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+  +'<path d="M92 112 Q100 117 108 112" stroke="#b04a3a" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+  +'<ellipse cx="80" cy="105" rx="5" ry="3" fill="rgba(240,120,110,.45)"/><ellipse cx="120" cy="105" rx="5" ry="3" fill="rgba(240,120,110,.45)"/>'
+  +'<circle cx="71" cy="102" r="4" fill="url(#gGold)"/><circle cx="129" cy="102" r="4" fill="url(#gGold)"/>'
+  /* 奈芙蒂絲頭飾：籃＋房屋 */
+  +'<path d="M74 58 L126 58 L120 42 L80 42Z" fill="url(#gGold)" stroke="#8a5c12" stroke-width="2"/>'
+  +'<path d="M84 42 L84 22 L116 22 L116 42 M84 32 L116 32" fill="none" stroke="url(#gGoldH)" stroke-width="5"/>'
+  +'<circle cx="100" cy="50" r="5" fill="#f0442e"/>'
+  +'</g></svg>';
+}
+</script>
+<script>
+/* ===== WebAudio 原創合成：古埃及 Hijaz BGM + 音效 ===== */
+var AudioEngine={
+  ctx:null,musicGain:null,sfxGain:null,delaySend:null,
+  musicOn:true,sfxOn:true,mode:'base',ducked:false,
+  step:0,nextTime:0,timer:null,started:false,
+  init:function(){
+    if(this.ctx){ if(this.ctx.state==='suspended')this.ctx.resume(); return; }
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    var ctx=this.ctx=new AC();
+    var comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-16; comp.connect(ctx.destination);
+    this.musicGain=ctx.createGain(); this.musicGain.gain.value=this.musicOn?0.5:0;
+    this.musicGain.connect(comp);
+    this.sfxGain=ctx.createGain(); this.sfxGain.gain.value=this.sfxOn?0.9:0;
+    this.sfxGain.connect(comp);
+    /* 神殿延遲 */
+    var delay=ctx.createDelay(1); delay.delayTime.value=0.34;
+    var fb=ctx.createGain(); fb.gain.value=0.32;
+    var wet=ctx.createGain(); wet.gain.value=0.20;
+    var filt=ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=2400;
+    this.delaySend=ctx.createGain(); this.delaySend.gain.value=1;
+    this.delaySend.connect(delay); delay.connect(filt); filt.connect(fb); fb.connect(delay);
+    filt.connect(wet); wet.connect(this.musicGain);
+    this.noiseBuf=ctx.createBuffer(1,ctx.sampleRate*1,ctx.sampleRate);
+    var d=this.noiseBuf.getChannelData(0);
+    for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    this.startMusic();
+    var self=this;
+    document.addEventListener('visibilitychange',function(){
+      if(!self.ctx)return;
+      if(document.hidden)self.ctx.suspend();
+      else if(self.started)self.ctx.resume();
+    });
+  },
+  setMusic:function(on){
+    this.musicOn=on;
+    if(this.musicGain)this.musicGain.gain.linearRampToValueAtTime(on?(this.ducked?0.16:0.5):0,this.ctx.currentTime+0.25);
+  },
+  setSfx:function(on){
+    this.sfxOn=on;
+    if(this.sfxGain)this.sfxGain.gain.linearRampToValueAtTime(on?0.9:0,this.ctx.currentTime+0.1);
+  },
+  setMode:function(m){ this.mode=m; },
+  duck:function(on){
+    this.ducked=on;
+    if(this.musicGain&&this.musicOn)
+      this.musicGain.gain.linearRampToValueAtTime(on?0.15:0.5,this.ctx.currentTime+0.3);
+  },
+  /* Hijaz 音階（D 為主音）：D Eb F# G A Bb C */
+  scale:[0,1,4,5,7,8,10,12,13,16,17,19],
+  freq:function(deg,base){ return base*Math.pow(2,this.scale[((deg%12)+12)%12]/12)*Math.pow(2,Math.floor(deg/12)); },
+  /* 8 小節主旋律（每小節 8 個八分音符，-1 休止） */
+  melody:[7,-1,6,7, 8,-1,7,6,  4,-1,5,6, 7,-1,-1,-1,
+          7,-1,6,7, 9,-1,8,7,  6,-1,5,4, 5,-1,-1,-1,
+          4,-1,5,6, 7,-1,8,7,  6,5,4,2,  4,-1,-1,-1,
+          7,-1,6,7, 8,-1,9,8,  7,6,5,4,  2,-1,0,-1],
+  startMusic:function(){
+    if(this.started||!this.ctx)return;
+    this.started=true;
+    this.step=0; this.nextTime=this.ctx.currentTime+0.1;
+    var self=this;
+    this.timer=setInterval(function(){ self.schedule(); },90);
+  },
+  schedule:function(){
+    if(!this.ctx||this.ctx.state!=='running')return;
+    var bpm=this.mode==='base'?92:(this.mode==='free'?110:118);
+    var stepDur=60/bpm/2;
+    while(this.nextTime<this.ctx.currentTime+0.28){
+      this.playStep(this.step,this.nextTime);
+      this.step=(this.step+1)%64;
+      this.nextTime+=stepDur;
+    }
+  },
+  playStep:function(step,t){
+    var bar=Math.floor(step/8), beat=step%8;
+    var feature=this.mode!=='base';
+    /* Ney 笛主旋律 */
+    var deg=this.melody[step];
+    if(deg>=0)this.ney(this.freq(deg+(feature?7:0),293.66),t,feature?0.30:0.42);
+    /* 烏德琴撥弦伴奏（小節根音） */
+    var roots=[0,0,3,0,4,3,2,0];
+    if(beat===0||beat===3||beat===6)
+      this.pluck(this.freq(roots[bar],146.83),t,0.16);
+    if(feature&&(beat===2||beat===5))
+      this.pluck(this.freq(roots[bar]+7,146.83),t,0.10);
+    /* Beledi 手鼓：Dum Dum Tek Dum Tek */
+    if(beat===0||beat===2||beat===4)this.dum(t,beat===0?0.5:0.36);
+    if(beat===3||beat===6)this.tek(t,0.22);
+    if(feature&&(beat===5||beat===7))this.tek(t,0.15);
+    /* 沙鈴 */
+    if(beat%2===1)this.shaker(t,0.045);
+    /* 低音鋪底 */
+    if(beat===0)this.bass(this.freq(roots[bar],73.42),t,60/(feature?110:92)*2.2);
+  },
+  ney:function(f,t,dur){
+    var ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(f*0.985,t);
+    o.frequency.exponentialRampToValueAtTime(f,t+0.07);
+    var vib=ctx.createOscillator(),vg=ctx.createGain();
+    vib.frequency.value=5.4; vg.gain.setValueAtTime(0,t);
+    vg.gain.linearRampToValueAtTime(f*0.006,t+0.18);
+    vib.connect(vg); vg.connect(o.frequency);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(0.20,t+0.06);
+    g.gain.setValueAtTime(0.20,t+dur*0.7);
+    g.gain.linearRampToValueAtTime(0,t+dur);
+    o.connect(g); g.connect(this.musicGain); g.connect(this.delaySend);
+    o.start(t); o.stop(t+dur+0.05); vib.start(t); vib.stop(t+dur+0.05);
+    /* 氣聲 */
+    var n=ctx.createBufferSource(); n.buffer=this.noiseBuf; n.loop=true;
+    var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f*2; bp.Q.value=6;
+    var ng=ctx.createGain(); ng.gain.setValueAtTime(0.028,t);
+    ng.gain.linearRampToValueAtTime(0,t+dur);
+    n.connect(bp); bp.connect(ng); ng.connect(this.musicGain);
+    n.start(t); n.stop(t+dur+0.05);
+  },
+  pluck:function(f,t,vol){
+    var ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain(),fl=ctx.createBiquadFilter();
+    o.type='triangle'; o.frequency.value=f;
+    fl.type='lowpass'; fl.frequency.setValueAtTime(2600,t);
+    fl.frequency.exponentialRampToValueAtTime(700,t+0.22);
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.34);
+    o.connect(fl); fl.connect(g); g.connect(this.musicGain); g.connect(this.delaySend);
+    o.start(t); o.stop(t+0.4);
+  },
+  dum:function(t,vol){
+    var ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(150,t);
+    o.frequency.exponentialRampToValueAtTime(62,t+0.16);
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.24);
+    o.connect(g); g.connect(this.musicGain);
+    o.start(t); o.stop(t+0.3);
+  },
+  tek:function(t,vol){
+    var ctx=this.ctx,n=ctx.createBufferSource(); n.buffer=this.noiseBuf;
+    var hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=3200;
+    var g=ctx.createGain(); g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.07);
+    n.connect(hp); hp.connect(g); g.connect(this.musicGain);
+    n.start(t); n.stop(t+0.1);
+  },
+  shaker:function(t,vol){
+    var ctx=this.ctx,n=ctx.createBufferSource(); n.buffer=this.noiseBuf;
+    var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=7200; bp.Q.value=1.2;
+    var g=ctx.createGain(); g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+0.02);
+    g.gain.linearRampToValueAtTime(0,t+0.09);
+    n.connect(bp); bp.connect(g); g.connect(this.musicGain);
+    n.start(t); n.stop(t+0.12);
+  },
+  bass:function(f,t,dur){
+    var ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine'; o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(0.20,t+0.08);
+    g.gain.setValueAtTime(0.20,t+dur*0.75);
+    g.gain.linearRampToValueAtTime(0,t+dur);
+    o.connect(g); g.connect(this.musicGain);
+    o.start(t); o.stop(t+dur+0.05);
+  },
+  /* ---------- 音效 ---------- */
+  tone:function(f,dur,type,vol,slideTo,delay){
+    if(!this.ctx||!this.sfxOn)return;
+    var ctx=this.ctx,t=ctx.currentTime+(delay||0);
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type||'sine'; o.frequency.setValueAtTime(f,t);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+    g.gain.setValueAtTime(vol||0.2,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(this.sfxGain);
+    o.start(t); o.stop(t+dur+0.05);
+  },
+  noiseHit:function(dur,freq,vol,type,delay){
+    if(!this.ctx||!this.sfxOn)return;
+    var ctx=this.ctx,t=ctx.currentTime+(delay||0);
+    var n=ctx.createBufferSource(); n.buffer=this.noiseBuf; n.loop=true;
+    var fl=ctx.createBiquadFilter(); fl.type=type||'bandpass'; fl.frequency.value=freq;
+    var g=ctx.createGain(); g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    n.connect(fl); fl.connect(g); g.connect(this.sfxGain);
+    n.start(t); n.stop(t+dur+0.05);
+  },
+  sfx:function(name,opt){
+    if(!this.ctx||!this.sfxOn)return;
+    opt=opt||0;
+    switch(name){
+      case 'click': this.tone(880,0.07,'triangle',0.14); break;
+      case 'spin':
+        this.noiseHit(0.42,900,0.16,'bandpass');
+        this.tone(220,0.4,'sawtooth',0.05,660); break;
+      case 'drop': this.tone(140+opt*18,0.09,'sine',0.12,80); this.noiseHit(0.05,1800,0.05,'highpass'); break;
+      case 'eliminate':{
+        var base=523*Math.pow(2,Math.min(opt,7)*2/12);
+        this.tone(base,0.22,'triangle',0.22);
+        this.tone(base*1.5,0.26,'triangle',0.18,null,0.06);
+        this.tone(base*2,0.3,'sine',0.16,null,0.12);
+        this.noiseHit(0.18,5200,0.07,'highpass'); break; }
+      case 'ball':{
+        var bf=660*Math.pow(2,Math.min(opt,24)/12);
+        this.tone(bf,0.34,'sine',0.24);
+        this.tone(bf*2,0.24,'sine',0.10,null,0.03); break; }
+      case 'upgrade':
+        this.tone(784,0.16,'triangle',0.2,1175);
+        this.tone(1568,0.22,'sine',0.14,null,0.09); break;
+      case 'scatter':
+        this.tone(1047,0.4,'triangle',0.26);
+        this.tone(1568,0.44,'sine',0.2,null,0.1);
+        this.noiseHit(0.4,6600,0.08,'highpass'); break;
+      case 'split':
+        for(var i=0;i<6;i++)this.tone(880*Math.pow(2,i*2/12),0.2,'triangle',0.18,null,i*0.07);
+        this.noiseHit(0.5,3000,0.1,'bandpass'); break;
+      case 'lock':
+        this.tone(392,0.3,'triangle',0.22,262);
+        this.tone(784,0.36,'sine',0.18,null,0.14);
+        this.noiseHit(0.12,2400,0.12,'bandpass',0.12); break;
+      case 'cast':
+        this.noiseHit(0.7,600,0.14,'bandpass');
+        this.tone(196,0.7,'sawtooth',0.06,587); break;
+      case 'coin':
+        this.tone(1568,0.09,'square',0.07);
+        this.tone(2093,0.16,'square',0.07,null,0.06); break;
+      case 'bigwin':{
+        var notes=[523,659,784,1047,784,1047,1319,1568];
+        for(var j=0;j<notes.length;j++)this.tone(notes[j],0.42,'triangle',0.24,null,j*0.13);
+        this.noiseHit(1.2,7000,0.06,'highpass'); break; }
+      case 'fanfare':{
+        var fn=[392,523,659,784,1047];
+        for(var k=0;k<fn.length;k++){ this.tone(fn[k],0.55,'sawtooth',0.10,null,k*0.16);
+          this.tone(fn[k]*2,0.55,'triangle',0.12,null,k*0.16); }
+        this.dumSfx(0.5); break; }
+      case 'jp':{
+        var jn=[784,988,1175,1568,1175,1568,2093];
+        for(var m=0;m<jn.length;m++)this.tone(jn[m],0.4,'triangle',0.22,null,m*0.11);
+        break; }
+      case 'mystery':
+        this.tone(659,0.25,'sine',0.2,988);
+        this.tone(1319,0.4,'triangle',0.18,null,0.18); break;
+      case 'lose': this.tone(330,0.25,'triangle',0.08,262); break;
+    }
+  },
+  dumSfx:function(vol){
+    if(!this.ctx||!this.sfxOn)return;
+    var ctx=this.ctx,t=ctx.currentTime;
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(150,t);
+    o.frequency.exponentialRampToValueAtTime(58,t+0.2);
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+    o.connect(g); g.connect(this.sfxGain);
+    o.start(t); o.stop(t+0.35);
+  }
+};
+</script>
+<script>
+/* ===== 主遊戲 UI 與流程 ===== */
+var $=function(id){return document.getElementById(id);};
+var rng=Math.random;
+var BETS=[20,40,60,100,200,400,600,1000,2000,5000];
+var SAVE_KEY='seth2-awakening-save-v1';
+var SIM_RESULT={spins:'300,000',rtp:'92.1%',hit:'26.4%',trig:'1 / 888',awake:'1 / 2,586',
+                buyFree:'97.0%',buyAwake:'90.2%',buyImmortal:'91.3%'};
+var G={
+  balance:100000,betIdx:3,mode:'base',busy:false,turbo:false,skip:false,
+  autoLeft:0,totalMult:0,feature:null,featureWin:0,locked:{},
+  pendingForce500:false,pendingForceTotem:null,board:[],
+  jp:{mini:1200,minor:4000,major:15000,grand:80000},
+  stats:{spins:0,totalBet:0,totalWin:0,biggest:0,features:0,awakenings:0,buys:0},
+  history:[]
+};
+function bet(){ return BETS[G.betIdx]; }
+function fmt(n){
+  n=Math.round(n*100)/100;
+  var s=(Math.round(n*10)/10).toLocaleString('en-US',{minimumFractionDigits:(n%1?1:0),maximumFractionDigits:1});
+  return s;
+}
+function save(){
+  try{ localStorage.setItem(SAVE_KEY,JSON.stringify({
+    balance:G.balance,betIdx:G.betIdx,turbo:G.turbo,jp:G.jp,stats:G.stats,history:G.history.slice(0,30),
+    musicOn:AudioEngine.musicOn,sfxOn:AudioEngine.sfxOn
+  })); }catch(e){}
+}
+function load(){
+  try{
+    var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+    if(!s)return;
+    if(typeof s.balance==='number')G.balance=s.balance;
+    if(typeof s.betIdx==='number')G.betIdx=Math.max(0,Math.min(BETS.length-1,s.betIdx));
+    G.turbo=!!s.turbo;
+    if(s.jp)G.jp=s.jp;
+    if(s.stats)G.stats=s.stats;
+    if(s.history)G.history=s.history;
+    AudioEngine.musicOn=s.musicOn!==false;
+    AudioEngine.sfxOn=s.sfxOn!==false;
+  }catch(e){}
+}
+function speedFactor(){ return G.skip?0.18:(G.turbo?0.45:1); }
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,Math.max(16,ms*speedFactor())); }); }
+function toast(msg,ms){
+  var el=$('toast'); el.textContent=msg||'';
+  if(msg&&ms!==0){ clearTimeout(toast._t); toast._t=setTimeout(function(){ el.textContent=''; },ms||2600); }
+}
+function updateHUD(){
+  $('balanceVal').textContent=fmt(G.balance);
+  $('betVal').textContent=fmt(bet());
+  $('jpMini').textContent=fmt(Math.floor(G.jp.mini));
+  $('jpMinor').textContent=fmt(Math.floor(G.jp.minor));
+  $('jpMajor').textContent=fmt(Math.floor(G.jp.major));
+  $('jpGrand').textContent=fmt(Math.floor(G.jp.grand));
+  $('multVal').textContent='×'+G.totalMult;
+  var pill=$('featurePill');
+  if(G.mode!=='base'&&G.feature){
+    pill.className='pill on'+(G.mode==='awake'?' awake':'');
+    pill.innerHTML=(G.mode==='awake'?'🔥 覺醒之力':'🎰 免費遊戲')
+      +' 剩餘 <b>'+G.feature.left+' / '+G.feature.total+'</b>'
+      +' · 總倍數 <b>×'+G.totalMult+'</b>'
+      +' · 本輪贏分 <b>'+fmt(G.featureWin)+'</b>';
+    $('toast').style.display='none';
+  }else{
+    pill.className='pill'; pill.innerHTML='';
+    $('toast').style.display='';
+  }
+  $('board').classList.toggle('awakeGlow',G.mode==='awake');
+  var inFeature=G.mode!=='base';
+  $('spinBtn').disabled=G.busy||inFeature;
+  $('spinBtn').firstChild.textContent=inFeature?(G.mode==='awake'?'覺醒中':'免遊中'):'旋轉';
+  $('autoLeft').textContent=G.autoLeft>0?('自動 '+(G.autoLeft===Infinity?'∞':G.autoLeft)):'';
+  $('betMinus').disabled=G.busy||inFeature;
+  $('betPlus').disabled=G.busy||inFeature;
+  ['buyFree','buyAwake','buyImmortal'].forEach(function(id){ $(id).disabled=G.busy||inFeature; });
+  $('autoBtn').textContent=G.autoLeft>0?'停止自動':'自動';
+  $('autoBtn').classList.toggle('on',G.autoLeft>0);
+  $('turboBtn').classList.toggle('on',G.turbo);
+  $('musicBtn').classList.toggle('on',AudioEngine.musicOn);
+  $('musicBtn').textContent=AudioEngine.musicOn?'🎵 音樂':'🔇 音樂';
+  $('sfxBtn').classList.toggle('on',AudioEngine.sfxOn);
+  $('sfxBtn').textContent=AudioEngine.sfxOn?'🔊 音效':'🔇 音效';
+}
+function setWinDisplay(v){ $('winVal').textContent=fmt(v); }
+function countUpWin(from,to,dur){
+  return new Promise(function(res){
+    var t0=performance.now();
+    function frame(t){
+      var k=Math.min(1,(t-t0)/(dur*speedFactor()));
+      setWinDisplay(from+(to-from)*(1-Math.pow(1-k,3)));
+      if(k<1&&!G.skip)requestAnimationFrame(frame);
+      else{ setWinDisplay(to); res(); }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+/* ---------- 盤面渲染 ---------- */
+var cellEls={};
+function cellInner(cell){
+  if(cell.t===13){
+    var fs=cell.v>=100?'44%':(cell.v>=10?'52%':'60%');
+    return '<div class="sym"><div class="orb '+ballColor(cell.v)+'" style="font-size:'+fs+'">'
+      +cell.v+'x'
+      +(cell.lock>0?'<span class="locktag">🔒'+cell.lock+'</span>':'')
+      +'</div></div>';
+  }
+  return '<div class="sym">'+SYMBOL_SVG[cell.t]+'</div>';
+}
+function posTransform(pos,dy){
+  var col=Math.floor(pos/ROWS),row=pos%ROWS;
+  return 'translate('+(col*100)+'%,'+((row+(dy||0))*100)+'%)';
+}
+function renderBoard(board,spawnIds){
+  var boardEl=$('board'),seen={};
+  board.forEach(function(cell,pos){
+    seen[cell.id]=1;
+    var el=cellEls[cell.id];
+    if(!el){
+      el=document.createElement('div');
+      el.className='cell';
+      el.innerHTML=cellInner(cell);
+      el.dataset.sig=cell.t+':'+cell.v+':'+cell.lock;
+      boardEl.appendChild(el);
+      cellEls[cell.id]=el;
+      if(spawnIds&&spawnIds[cell.id]){
+        el.style.transition='none';
+        el.style.transform=posTransform(pos,-6);
+        el.getBoundingClientRect();
+        el.style.transition='';
+      }
+    }else{
+      var sig=cell.t+':'+cell.v+':'+cell.lock;
+      if(el.dataset.sig!==sig){ el.innerHTML=cellInner(cell); el.dataset.sig=sig; }
+    }
+    el.dataset.pos=pos;
+    el.style.zIndex=10+(pos%ROWS);
+    requestAnimationFrame(function(){ el.style.transform=posTransform(pos); });
+  });
+  Object.keys(cellEls).forEach(function(id){
+    if(!seen[id]){ cellEls[id].remove(); delete cellEls[id]; }
+  });
+}
+function cellElAt(board,pos){ return cellEls[board[pos].id]; }
+function clearCellClasses(board){
+  board.forEach(function(cell){
+    var el=cellEls[cell.id];
+    if(el)el.classList.remove('win','scatterHit','upgraded','splitNew','land');
+  });
+}
+function spawnCoins(n){
+  var wrap=$('boardWrap'),rect=wrap.getBoundingClientRect();
+  for(var i=0;i<n;i++){
+    var c=document.createElement('div');
+    c.className='particle';
+    var size=7+Math.random()*9;
+    c.style.width=size+'px'; c.style.height=size+'px';
+    c.style.left=(rect.width*(0.15+Math.random()*0.7))+'px';
+    c.style.top='-16px';
+    wrap.appendChild(c);
+    c.animate([
+      {transform:'translateY(0) rotate(0deg)',opacity:1},
+      {transform:'translateY('+(rect.height*0.92)+'px) rotate('+(360+Math.random()*540)+'deg)',opacity:0.9}
+    ],{duration:1100+Math.random()*900,delay:Math.random()*450,easing:'cubic-bezier(.3,.6,.6,1)'})
+    .onfinish=(function(el){return function(){el.remove();};})(c);
+  }
+}
+function castChar(side){
+  ['charL','charLStrip','charR','charRStrip'].forEach(function(id){
+    var el=$(id); if(!el)return;
+    var isLeft=(id.indexOf('charL')===0);
+    if(side==='both'||(side==='left'&&isLeft)||(side==='right'&&!isLeft)){
+      el.classList.add('cast');
+      setTimeout(function(){ el.classList.remove('cast'); },1500);
+    }
+  });
+}
+/* ---------- 重力掉落 ---------- */
+function applyGravity(board,elimSet,mode){
+  var newBoard=new Array(CELLS),spawnIds={};
+  for(var col=0;col<COLS;col++){
+    var pinned={},survivors=[],slots=[];
+    for(var row=0;row<ROWS;row++){
+      var pos=col*ROWS+row,cell=board[pos];
+      if(cell.lock>0&&cell.t===13){ pinned[pos]=cell; }
+      else{
+        slots.push(pos);
+        if(!elimSet[pos])survivors.push(cell);
+      }
+    }
+    var need=slots.length-survivors.length;
+    var fresh=[];
+    for(var i=0;i<need;i++){ var nc=drawCell(rng,mode); fresh.push(nc); spawnIds[nc.id]=1; }
+    var columnCells=fresh.concat(survivors);
+    slots.forEach(function(p,idx){ newBoard[p]=columnCells[idx]; });
+    Object.keys(pinned).forEach(function(p){ newBoard[p]=pinned[p]; });
+  }
+  return {board:newBoard,spawnIds:spawnIds};
+}
+/* ---------- 動畫結算一轉（與引擎即時版相同規則） ---------- */
+async function resolveAnimated(board,mode){
+  var spawnAll={};
+  board.forEach(function(c){ spawnAll[c.id]=1; });
+  renderBoard(board,spawnAll);
+  AudioEngine.sfx('spin');
+  await sleep(460);
+  board.forEach(function(c){ var el=cellEls[c.id]; if(el)el.classList.add('land'); });
+  AudioEngine.sfx('drop',2);
+  var sn0=countType(board,9)+countType(board,10);
+  if(sn0>=3){
+    board.forEach(function(c,pos){ if(c.t===9||c.t===10)cellElAt(board,pos).classList.add('scatterHit'); });
+    AudioEngine.sfx('scatter');
+    toast(sn0>=4?'聖甲蟲降臨！':'差一點…聖甲蟲 ×'+sn0,1800);
+    await sleep(750);
+    clearCellClasses(board);
+  }
+  var basePoints=0,cascades=0,guard=0;
+  while(guard++<80){
+    var ev=evaluateClusters(board);
+    if(ev.points<=0)break;
+    cascades++;
+    basePoints+=ev.points;
+    ev.elim.forEach(function(pos){ cellElAt(board,pos).classList.add('win'); });
+    var cw=$('cascadeWin');
+    cw.textContent='+'+fmt(basePoints/20*bet());
+    cw.classList.add('on');
+    AudioEngine.sfx('eliminate',cascades);
+    await sleep(680);
+    ev.elim.forEach(function(pos){ cellElAt(board,pos).classList.add('elim'); });
+    await sleep(270);
+    /* 倍數球升級機會 */
+    var upgraded=false;
+    board.forEach(function(cell,pos){
+      if(cell.t===13&&rng()<BALL_UPGRADE_CHANCE){
+        var nv=upgradeBallValue(cell.v);
+        if(nv!==cell.v){ cell.v=nv; upgraded=true;
+          var el=cellElAt(board,pos); if(el)el.classList.add('upgraded'); }
+      }
+    });
+    if(upgraded)AudioEngine.sfx('upgrade');
+    var elimSet={}; ev.elim.forEach(function(p){ elimSet[p]=1; });
+    var g=applyGravity(board,elimSet,mode);
+    board=g.board;
+    renderBoard(board,g.spawnIds);
+    AudioEngine.sfx('drop',cascades);
+    await sleep(430);
+    clearCellClasses(board);
+    cw.classList.remove('on');
+  }
+  $('cascadeWin').classList.remove('on');
+  var sn=countType(board,9)+countType(board,10);
+  var gn=countType(board,10);
+  var jpCount=countType(board,14);
+  var splitInfo=null,lockInfo=null;
+  if(mode==='awake'){
+    var pc=countType(board,11),lc=countType(board,12);
+    if(pc>=3)basePoints+=TOTEM_PAY;
+    if(lc>=3)basePoints+=TOTEM_PAY;
+    var balls=ballPositions(board);
+    if(pc>=3&&balls.length>0){
+      castChar('left'); AudioEngine.sfx('cast');
+      toast('⚡ 力量覺醒！賽特施放「倍數分裂」',2400);
+      board.forEach(function(c,pos){ if(c.t===11)cellElAt(board,pos).classList.add('scatterHit'); });
+      await sleep(800);
+      var src=balls[Math.floor(rng()*balls.length)];
+      var val=board[src].v;
+      var want=splitNewCount(pc,rng),made=0,cand=[];
+      for(var k=0;k<CELLS;k++)if(board[k].t<9)cand.push(k);
+      while(made<want&&cand.length>0){
+        var idx=Math.floor(rng()*cand.length);
+        board[cand[idx]]={id:_cellSeq++,t:13,v:val,lock:0};
+        cand.splice(idx,1); made++;
+      }
+      splitInfo={value:val,made:made,powerCount:pc};
+      renderBoard(board);
+      board.forEach(function(c,pos){
+        if(c.t===13&&c.v===val)cellElAt(board,pos).classList.add('splitNew');
+      });
+      AudioEngine.sfx('split');
+      toast('倍數分裂！'+val+'x 分裂出 '+made+' 顆',2400);
+      spawnCoins(18);
+      await sleep(950);
+      clearCellClasses(board);
+    }
+    balls=ballPositions(board);
+    if(lc>=3&&balls.length>0){
+      castChar('right'); AudioEngine.sfx('cast');
+      toast('🌙 鎖定覺醒！奈芙蒂絲施放「倍數鎖定」',2400);
+      board.forEach(function(c,pos){ if(c.t===12)cellElAt(board,pos).classList.add('scatterHit'); });
+      await sleep(800);
+      var rounds=lockRoundsFor(lc);
+      balls.forEach(function(pos){ board[pos].lock=Math.max(board[pos].lock,rounds); });
+      lockInfo={rounds:rounds,lockCount:lc,ballCount:balls.length};
+      renderBoard(board);
+      AudioEngine.sfx('lock');
+      toast('倍數鎖定！'+balls.length+' 顆倍數球鎖定 '+rounds+' 回合',2400);
+      await sleep(950);
+      clearCellClasses(board);
+    }
+  }
+  var bSum=ballSum(board);
+  if(bSum>0&&basePoints>0){
+    board.forEach(function(c,pos){ if(c.t===13)cellElAt(board,pos).classList.add('win'); });
+    AudioEngine.sfx('ball',Math.min(24,Math.round(Math.log2(bSum)*3)));
+    toast('盤面倍數 ×'+bSum,1600);
+    await sleep(620);
+    clearCellClasses(board);
+  }
+  var applied=applyMultiplier(mode,basePoints,bSum,G.totalMult);
+  var so=scatterOutcome(mode,sn,gn);
+  var winPoints=applied.winPoints+(mode==='base'?so.payPoints:0);
+  if(winPoints>MAX_WIN_X*20)winPoints=MAX_WIN_X*20;
+  /* 鎖定球遞減，留待下一場 */
+  var newLocked={};
+  board.forEach(function(c,pos){
+    if(c.t===13&&c.lock>0)newLocked[pos]={v:c.v,rounds:c.lock};
+  });
+  G.locked=decrementLocked(newLocked);
+  G.board=board;
+  return {board:board,basePoints:basePoints,ballSum:bSum,winPoints:winPoints,
+          cascades:cascades,scatterCount:sn,goldCount:gn,jpCount:jpCount,
+          split:splitInfo,lock:lockInfo,scatter:so,
+          newTotal:applied.newTotal,appliedMult:applied.applied};
+}
+/* ---------- 結算與演出 ---------- */
+function addHistory(note,betAmt,winAmt){
+  G.history.unshift({t:new Date().toLocaleTimeString('zh-TW',{hour12:false}),
+                     note:note,bet:betAmt,win:winAmt});
+  G.history=G.history.slice(0,30);
+}
+async function showBigWin(winAmt){
+  var x=winAmt/bet();
+  if(x<15)return;
+  var tier=x>=70?'EPIC WIN':(x>=35?'MEGA WIN':'BIG WIN');
+  AudioEngine.duck(true);
+  AudioEngine.sfx('bigwin');
+  castChar('both');
+  spawnCoins(x>=35?70:44);
+  var ov=$('overlay');
+  ov.innerHTML='<div class="bigwin"><div class="tier">'+tier+'</div>'
+    +'<div class="amt" id="bwAmt">0</div><div class="hint">點擊繼續</div></div>';
+  ov.classList.add('on');
+  var done=false;
+  var finish=function(){ if(done)return; done=true; ov.classList.remove('on'); ov.innerHTML='';
+    AudioEngine.duck(false); };
+  ov.onclick=finish;
+  var t0=performance.now(),dur=1700*speedFactor(),coinT=0;
+  await new Promise(function(res){
+    function frame(t){
+      if(done){ res(); return; }
+      var k=Math.min(1,(t-t0)/dur);
+      var el=$('bwAmt');
+      if(el)el.textContent=fmt(winAmt*(1-Math.pow(1-k,2.4)));
+      if(t-coinT>170){ coinT=t; AudioEngine.sfx('coin'); }
+      if(k<1)requestAnimationFrame(frame);
+      else setTimeout(function(){ finish(); res(); },650*speedFactor());
+    }
+    requestAnimationFrame(frame);
+    ov.addEventListener('click',function(){ res(); },{once:true});
+  });
+  finish();
+}
+async function showFeatureIntro(mode){
+  AudioEngine.sfx('fanfare');
+  castChar('both');
+  spawnCoins(36);
+  var ov=$('overlay');
+  ov.innerHTML='<div class="featureIntro"><div class="ft">'
+    +(mode==='awake'?'🔥 覺醒之力 🔥':'免費遊戲')+'</div>'
+    +'<div class="fs">'+FEATURE_SPINS+' 場'+(mode==='awake'?'強化免費遊戲 · 覺醒技能啟動':'免費旋轉')
+    +'</div><div class="hint" style="color:#c9b98a;font-size:12px;margin-top:8px;letter-spacing:.2em">點擊開始</div></div>';
+  ov.classList.add('on');
+  await new Promise(function(res){
+    var to=setTimeout(res,2100*speedFactor());
+    ov.onclick=function(){ clearTimeout(to); res(); };
+  });
+  ov.classList.remove('on'); ov.innerHTML=''; ov.onclick=null;
+}
+async function showMystery(amt){
+  AudioEngine.sfx('mystery');
+  var ov=$('overlay');
+  ov.innerHTML='<div class="chestBox">'
+    +'<svg viewBox="0 0 200 160"><path d="M20 70 Q100 6 180 70 L180 86 L20 86Z" fill="#7a4d1a" stroke="#f3c969" stroke-width="4"/>'
+    +'<rect x="20" y="86" width="160" height="58" rx="8" fill="#5e3a12" stroke="#f3c969" stroke-width="4"/>'
+    +'<path d="M20 104 L180 104" stroke="#f3c969" stroke-width="3"/>'
+    +'<rect x="88" y="76" width="24" height="30" rx="5" fill="url(#gGold)" stroke="#8a5c12" stroke-width="3"/>'
+    +'<circle cx="100" cy="90" r="5" fill="#8a5c12"/>'
+    +'<path d="M40 60 L46 44 L52 60 L46 66Z M148 60 L154 44 L160 60 L154 66Z" fill="#ffe9a8"/></svg>'
+    +'<div style="font-size:20px;font-weight:900;color:#ffe9a8">神秘寶箱</div>'
+    +'<div class="amt" id="mysAmt" style="visibility:hidden">+'+fmt(amt)+'</div>'
+    +'<div class="hint" style="color:#c9b98a;font-size:12px;letter-spacing:.2em">點擊開啟</div></div>';
+  ov.classList.add('on');
+  await new Promise(function(res){
+    var opened=false;
+    var open=function(){
+      if(opened){ res(); return; }
+      opened=true;
+      var el=$('mysAmt'); if(el)el.style.visibility='visible';
+      AudioEngine.sfx('coin'); spawnCoins(22);
+      setTimeout(res,1100*speedFactor());
+    };
+    ov.onclick=open;
+    setTimeout(open,1400*speedFactor());
+  });
+  ov.classList.remove('on'); ov.innerHTML=''; ov.onclick=null;
+}
+async function settleOutcome(outcome,note,betAmt){
+  var winAmt=outcome.winPoints/20*bet();
+  /* JP 彩金 */
+  var jpTier=jpTierFor(outcome.jpCount);
+  if(jpTier){
+    var pool=G.jp[jpTier.key];
+    winAmt+=pool;
+    G.jp[jpTier.key]=Math.round(jpTier.baseX*bet());
+    var box=$('jp'+jpTier.name.charAt(0)+jpTier.name.slice(1).toLowerCase()+'Box');
+    if(box){ box.classList.add('flash'); setTimeout(function(){box.classList.remove('flash');},2800); }
+    AudioEngine.sfx('jp');
+    toast('🏆 '+jpTier.name+' JP！贏得 '+fmt(pool),3400);
+    spawnCoins(40);
+    await sleep(900);
+  }
+  /* 神秘寶箱（主遊戲未中獎） */
+  if(G.mode==='base'&&winAmt<=0&&rng()<MYSTERY_CHANCE){
+    var mysX=0.5+Math.floor(rng()*6)*0.5;
+    var mysAmt=mysX*bet();
+    winAmt+=mysAmt;
+    await showMystery(mysAmt);
+  }
+  var cap=MAX_WIN_X*bet();
+  if(winAmt>cap)winAmt=cap;
+  G.balance+=winAmt;
+  G.stats.totalWin+=winAmt;
+  if(winAmt>G.stats.biggest)G.stats.biggest=winAmt;
+  addHistory(note,betAmt,winAmt);
+  updateHUD();
+  if(winAmt>0){
+    await countUpWin(0,winAmt,650);
+    await showBigWin(winAmt);
+  }else{
+    setWinDisplay(0);
+  }
+  save();
+  return winAmt;
+}
+</script>
+<script>
+/* ---------- 遊戲流程 ---------- */
+function accrueJP(){
+  JP_TIERS.forEach(function(t){ G.jp[t.key]+=bet()*t.rate; });
+}
+async function runFeature(enterMode){
+  G.mode=enterMode;
+  G.feature={total:FEATURE_SPINS,left:FEATURE_SPINS};
+  G.totalMult=0; G.featureWin=0; G.locked={};
+  G.stats.features++;
+  if(enterMode==='awake')G.stats.awakenings++;
+  AudioEngine.setMode(enterMode);
+  updateHUD();
+  await showFeatureIntro(enterMode);
+  while(G.feature.left>0){
+    G.feature.left--;
+    updateHUD();
+    var opts={locked:G.locked};
+    if(G.pendingForce500){ opts.force500=true; G.pendingForce500=false;
+      toast('💥 不朽覺醒！500x 倍數球降臨',2600); }
+    if(G.pendingForceTotem){ opts.forceTotem=G.pendingForceTotem; G.pendingForceTotem=null; }
+    var board=genBoard(rng,G.mode,opts);
+    var outcome=await resolveAnimated(board,G.mode);
+    G.totalMult=outcome.newTotal;
+    var label=(G.mode==='awake'?'覺醒之力':'免費遊戲')
+      +' 第 '+(G.feature.total-G.feature.left)+' 場';
+    var winAmt=await settleOutcome(outcome,label,0);
+    G.featureWin+=winAmt;
+    if(outcome.scatter.addSpins>0){
+      var added=applyRetrigger(G.feature,outcome.scatter.addSpins);
+      if(added>0){
+        AudioEngine.sfx('fanfare');
+        toast('🎉 '+(G.mode==='awake'?'黃金聖甲蟲':'聖甲蟲')+' ×'
+          +(G.mode==='awake'?outcome.goldCount:outcome.scatterCount)
+          +'，加 '+added+' 場！',3000);
+        spawnCoins(24);
+        await sleep(1000);
+      }
+    }
+    updateHUD(); save();
+    await sleep(520);
+  }
+  var totalWin=G.featureWin,wasAwake=(G.mode==='awake');
+  G.mode='base'; G.feature=null; G.totalMult=0; G.locked={};
+  AudioEngine.setMode('base');
+  toast((wasAwake?'🔥 覺醒之力':'🎰 免費遊戲')+'結束，本輪共贏 '+fmt(totalWin),4200);
+  if(totalWin>0)spawnCoins(30);
+  updateHUD(); save();
+}
+async function baseSpin(buyKind){
+  if(G.busy||G.mode!=='base')return;
+  var cost=buyKind?BUY_COST[buyKind]*bet():bet();
+  if(G.balance<cost){ showInsufficient(cost); return; }
+  G.busy=true; G.skip=false;
+  G.balance-=cost;
+  G.stats.spins++;
+  G.stats.totalBet+=cost;
+  if(buyKind)G.stats.buys++;
+  accrueJP();
+  setWinDisplay(0);
+  updateHUD(); save();
+  var board,note;
+  if(buyKind){
+    var tb=makeTriggerBoard(buyKind,rng);
+    board=tb.board;
+    note=buyKind==='free'?'購買免費遊戲':(buyKind==='awake'?'購買覺醒之力':'購買不朽覺醒');
+    toast(note+'！聖甲蟲降臨…',2200);
+  }else{
+    board=genBoard(rng,'base');
+    note='主遊戲旋轉';
+  }
+  var outcome=await resolveAnimated(board,'base');
+  var winAmt=await settleOutcome(outcome,note,cost);
+  if(outcome.scatter.trigger){
+    if(buyKind==='immortal'){
+      G.pendingForce500=true;
+      if(rng()<IMMORTAL_TOTEM_CHANCE)
+        G.pendingForceTotem={t:(rng()<0.6?11:12),count:3};
+    }
+    await runFeature(outcome.scatter.enterMode);
+  }
+  G.busy=false; G.skip=false;
+  updateHUD(); save();
+  if(G.autoLeft>0){
+    if(G.autoLeft!==Infinity)G.autoLeft--;
+    updateHUD();
+    if(G.autoLeft>0||G.autoLeft===Infinity){
+      if(G.balance<bet()){ G.autoLeft=0; updateHUD(); showInsufficient(bet()); return; }
+      await sleep(420);
+      if(G.autoLeft>0)baseSpin(null);
+    }
+  }
+}
+/* ---------- 彈窗 ---------- */
+function openModal(html){
+  $('modalBox').innerHTML=html;
+  $('modalOverlay').classList.add('on');
+}
+function closeModal(){
+  $('modalOverlay').classList.remove('on');
+  $('modalBox').innerHTML='';
+}
+function showInsufficient(cost){
+  AudioEngine.sfx('lose');
+  openModal('<h2>點數不足</h2><p>需要 '+fmt(cost)+' 點，目前餘額 '+fmt(G.balance)
+    +' 點。可以補充虛擬點數繼續遊玩。</p>'
+    +'<div class="closeRow"><button class="chip" onclick="closeModal()">取消</button>'
+    +'<button class="chip on" onclick="addPoints();closeModal()">補充 100,000 點</button></div>');
+}
+function addPoints(){
+  G.balance+=100000;
+  AudioEngine.sfx('coin');
+  toast('已補充 100,000 虛擬點數',2200);
+  updateHUD(); save();
+}
+function confirmBuy(kind){
+  if(G.busy||G.mode!=='base')return;
+  var cost=BUY_COST[kind]*bet();
+  var name=kind==='free'?'購買免費遊戲':(kind==='awake'?'購買覺醒之力':'購買不朽覺醒');
+  var desc=kind==='free'
+    ?'保證出現 4 個聖甲蟲觸發 15 場免費遊戲，並有機會直接啟動「覺醒之力」。'
+    :(kind==='awake'
+      ?'保證出現含黃金聖甲蟲的 4 個聖甲蟲，必定進入 15 場「覺醒之力」強化免費遊戲，可施放倍數分裂與倍數鎖定技能。'
+      :'必定進入「覺醒之力」，且首場必定掉落 500x 倍數球，並有機會觸發倍數分裂／鎖定技能。');
+  openModal('<h2>'+name+'</h2><p>'+desc+'</p>'
+    +'<p>費用：押注 '+fmt(bet())+' × '+BUY_COST[kind]+' = <b style="color:#ffe9a8">'
+    +fmt(cost)+' 點</b>（目前餘額 '+fmt(G.balance)+' 點）</p>'
+    +'<p class="note">購買後自動開始，特色期間押注鎖定。</p>'
+    +'<div class="closeRow"><button class="chip" onclick="closeModal()">取消</button>'
+    +'<button class="chip on" id="buyConfirmBtn">確認購買</button></div>');
+  $('buyConfirmBtn').onclick=function(){
+    closeModal();
+    AudioEngine.init();
+    baseSpin(kind);
+  };
+}
+function showAutoSelect(){
+  if(G.autoLeft>0){ G.autoLeft=0; updateHUD(); toast('已停止自動旋轉',1800); return; }
+  var opts=[10,25,50,100,Infinity];
+  openModal('<h2>自動旋轉</h2><p>選擇自動旋轉次數（特色遊戲會自動進行，結束後繼續）。</p>'
+    +'<div class="closeRow" style="justify-content:center">'
+    +opts.map(function(n){
+      return '<button class="chip" data-auto="'+n+'">'+(n===Infinity?'無限':n+' 次')+'</button>';
+    }).join('')
+    +'</div><div class="closeRow"><button class="chip" onclick="closeModal()">取消</button></div>');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-auto]'),function(b){
+    b.onclick=function(){
+      var v=b.getAttribute('data-auto');
+      G.autoLeft=(v==='Infinity')?Infinity:parseInt(v,10);
+      closeModal(); updateHUD();
+      AudioEngine.init();
+      if(!G.busy)baseSpin(null);
+    };
+  });
+}
+function showMenu(){
+  var payRows=PAY_POINTS.map(function(p,i){
+    return '<tr><td><span class="symCell">'+SYMBOL_SVG[i]+SYMBOL_NAMES[i]+'</span></td>'
+      +'<td>'+p[0]+'</td><td>'+p[1]+'</td><td>'+p[2]+'</td></tr>';
+  }).join('');
+  var rtp=G.stats.totalBet>0?(G.stats.totalWin/G.stats.totalBet*100).toFixed(1)+'%':'—';
+  var hist=G.history.length?G.history.map(function(h){
+    return '<div><span>'+h.t+' '+h.note+'</span><span>押 '+fmt(h.bet)
+      +' · 贏 <b style="color:#ffe9a8">'+fmt(h.win)+'</b></span></div>';
+  }).join(''):'<div>尚無紀錄</div>';
+  openModal(
+    '<h2>玩法說明</h2>'
+    +'<p>6 欄 × 5 列<b>群聚消除隨處支付</b>：盤面出現 8 個以上相同一般符號即得分並消除，上方符號掉落補位，可連續連鎖。贏分 =（押注 ÷ 20）× 賠率點數。</p>'
+    +'<h3>賠付表（點數）</h3>'
+    +'<table><tr><th>符號</th><th>8–9 個</th><th>10–11 個</th><th>12 個以上</th></tr>'+payRows+'</table>'
+    +'<h3>倍數球（升級型）</h3>'
+    +'<p>盤面隨機出現 2x～500x 倍數球（綠／藍／紫／紅四色，數值越高越稀有）。每次消除後，盤面上的倍數球有機會<b>升級一階</b>。連鎖結束時，若該轉有贏分，盤面倍數相加後乘上贏分；無贏分則倍數球消散無效。</p>'
+    +'<h3>聖甲蟲與免費遊戲</h3>'
+    +'<ul><li>4／5／6 個聖甲蟲 SCATTER：賠付 60／100／2000 點，並觸發 <b>15 場免費遊戲</b>。</li>'
+    +'<li>免費遊戲中出現 3 個以上聖甲蟲再加 5 場（總場次上限 100 場）。</li>'
+    +'<li>免費遊戲<b>總倍數累積</b>：有贏分時盤面倍數加入總倍數，贏分乘以總倍數，總倍數延續至後續場次不歸零。</li></ul>'
+    +'<h3>🔥 覺醒之力（強化免費遊戲）</h3>'
+    +'<ul><li>主遊戲出現 4～6 個聖甲蟲且含至少 1 個<b>黃金聖甲蟲</b>，進入 15 場「覺醒之力」（賠付同聖甲蟲：3+1=60、4+1=100、5+1=2000 點）。</li>'
+    +'<li>覺醒中再出現 3 個以上黃金聖甲蟲加 5 場（上限 100 場）。</li>'
+    +'<li>覺醒中每次贏分 = 贏分 ×（盤面倍數 ＋ 總倍數）；有贏分且有倍數球時，盤面倍數先加入總倍數再相乘。</li>'
+    +'<li><b>力量覺醒（賽特圖騰）</b>：盤面 3 個以上且有倍數球 →「倍數分裂」，隨機選一顆倍數球分裂出多顆相同倍數（依圖騰數量分三等級，最多產生 6 顆新球）。</li>'
+    +'<li><b>鎖定覺醒（奈芙蒂絲圖騰）</b>：盤面 3 個以上且有倍數球 →「倍數鎖定」，倍數球鎖定盤面數回合（最多 6 回合，含觸發當場），每回合重複加入倍數。</li>'
+    +'<li>兩種覺醒符號本身出現 3 個以上各賠付 5 點。</li></ul>'
+    +'<h3>購買特色（主遊戲）</h3>'
+    +'<ul><li>購買免費遊戲：押注 ×200，保證觸發免費遊戲，有機會直接啟動覺醒。</li>'
+    +'<li>購買覺醒之力：押注 ×500，必定進入覺醒之力。</li>'
+    +'<li>購買不朽覺醒：押注 ×2000，必定進入覺醒之力且首場必掉 500x 倍數球，有機會觸發分裂／鎖定技能。</li></ul>'
+    +'<h3>JP 彩金與神秘寶箱</h3>'
+    +'<p>盤面 JP 符號 2 個中 MINI、3 個 MINOR、4 個 MAJOR、5 個以上 GRAND，彩金池隨押注累積，中獎後重置。主遊戲未中獎時有機會觸發神秘寶箱安慰獎。單轉最高中獎上限為押注的 81,000 倍。</p>'
+    +'<h3>機率與模擬驗證</h3>'
+    +'<p class="note">本遊戲為原創致敬作品，圖形與音樂皆為原創；符號權重、倍數球與技能觸發率為<b>推定調校</b>，不宣稱等同原廠機台機率。以引擎即時結算函數模擬主遊戲 '+SIM_RESULT.spins+' 轉（含免費／覺醒場次）：RTP 約 '+SIM_RESULT.rtp
+    +'、命中率 '+SIM_RESULT.hit+'、免費遊戲觸發約 '+SIM_RESULT.trig+' 轉、覺醒之力約 '+SIM_RESULT.awake
+    +' 轉。購買特色模擬回報率：免費遊戲約 '+SIM_RESULT.buyFree+'、覺醒之力約 '+SIM_RESULT.buyAwake
+    +'、不朽覺醒約 '+SIM_RESULT.buyImmortal+'（模擬值，實際結果隨機波動）。</p>'
+    +'<h3>我的統計</h3>'
+    +'<div class="statGrid">'
+    +'<div>總旋轉<b>'+fmt(G.stats.spins)+'</b></div>'
+    +'<div>購買特色<b>'+fmt(G.stats.buys)+'</b></div>'
+    +'<div>總押注<b>'+fmt(G.stats.totalBet)+'</b></div>'
+    +'<div>總贏分<b>'+fmt(G.stats.totalWin)+'</b></div>'
+    +'<div>個人 RTP<b>'+rtp+'</b></div>'
+    +'<div>最大贏分<b>'+fmt(G.stats.biggest)+'</b></div>'
+    +'<div>免費／覺醒次數<b>'+fmt(G.stats.features)+'</b></div>'
+    +'<div>覺醒之力次數<b>'+fmt(G.stats.awakenings)+'</b></div>'
+    +'</div>'
+    +'<h3>最近紀錄</h3><div class="hist">'+hist+'</div>'
+    +'<div class="closeRow">'
+    +'<button class="chip" id="resetBtn">重置進度</button>'
+    +'<button class="chip" onclick="addPoints()">補充 100,000 點</button>'
+    +'<button class="chip on" onclick="closeModal()">關閉</button></div>'
+  );
+  $('resetBtn').onclick=function(){
+    openModal('<h2>重置進度？</h2><p>將清除餘額、統計、紀錄與 JP 彩金池，回到初始狀態。</p>'
+      +'<div class="closeRow"><button class="chip" onclick="closeModal()">取消</button>'
+      +'<button class="chip on" id="resetConfirm">確認重置</button></div>');
+    $('resetConfirm').onclick=function(){
+      try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+      G.balance=100000; G.betIdx=3; G.turbo=false;
+      G.jp={mini:1200,minor:4000,major:15000,grand:80000};
+      G.stats={spins:0,totalBet:0,totalWin:0,biggest:0,features:0,awakenings:0,buys:0};
+      G.history=[];
+      setWinDisplay(0); updateHUD(); save(); closeModal();
+      toast('進度已重置',2200);
+    };
+  };
+}
+/* ---------- 版面尺寸 ---------- */
+function fitBoard(){
+  var wrap=$('boardWrap'),board=$('board');
+  var w=wrap.clientWidth,h=wrap.clientHeight;
+  if(w<=0||h<=0)return;
+  var bw=Math.min(w-4,(h-4)*COLS/ROWS);
+  board.style.width=bw+'px';
+  board.style.height=(bw*ROWS/COLS)+'px';
+  /* 倍數球字級依格子大小 */
+  board.style.fontSize=(bw/COLS*0.34)+'px';
+}
+/* ---------- 初始化與事件 ---------- */
+function init(){
+  document.body.insertAdjacentHTML('afterbegin',SVG_DEFS);
+  load();
+  $('charL').innerHTML=sethSVG('sl')+'<div class="nameplate">戰神賽特</div>';
+  $('charR').innerHTML=nephthysSVG('nr')+'<div class="nameplate">奈芙蒂絲</div>';
+  $('charLStrip').innerHTML=sethSVG('ss');
+  $('charRStrip').innerHTML=nephthysSVG('ns');
+  G.board=genBoard(rng,'base');
+  renderBoard(G.board);
+  fitBoard();
+  if(window.ResizeObserver)new ResizeObserver(fitBoard).observe($('boardWrap'));
+  window.addEventListener('resize',fitBoard);
+  window.addEventListener('orientationchange',function(){ setTimeout(fitBoard,120); });
+  updateHUD();
+  document.addEventListener('pointerdown',function(){ AudioEngine.init(); },{once:false});
+  $('spinBtn').onclick=function(){
+    AudioEngine.init(); AudioEngine.sfx('click');
+    if(G.autoLeft>0){ G.autoLeft=0; updateHUD(); return; }
+    baseSpin(null);
+  };
+  $('betMinus').onclick=function(){
+    if(G.betIdx>0){ G.betIdx--; AudioEngine.sfx('click'); updateHUD(); save(); }
+  };
+  $('betPlus').onclick=function(){
+    if(G.betIdx<BETS.length-1){ G.betIdx++; AudioEngine.sfx('click'); updateHUD(); save(); }
+  };
+  $('autoBtn').onclick=function(){ AudioEngine.init(); showAutoSelect(); };
+  $('turboBtn').onclick=function(){
+    G.turbo=!G.turbo; AudioEngine.sfx('click'); updateHUD(); save();
+    toast(G.turbo?'加速模式開啟':'加速模式關閉',1600);
+  };
+  $('buyFree').onclick=function(){ AudioEngine.init(); confirmBuy('free'); };
+  $('buyAwake').onclick=function(){ AudioEngine.init(); confirmBuy('awake'); };
+  $('buyImmortal').onclick=function(){ AudioEngine.init(); confirmBuy('immortal'); };
+  $('addBtn').onclick=function(){ AudioEngine.init(); addPoints(); };
+  $('musicBtn').onclick=function(){
+    AudioEngine.init();
+    AudioEngine.setMusic(!AudioEngine.musicOn);
+    updateHUD(); save();
+  };
+  $('sfxBtn').onclick=function(){
+    AudioEngine.init();
+    AudioEngine.setSfx(!AudioEngine.sfxOn);
+    AudioEngine.sfx('click');
+    updateHUD(); save();
+  };
+  $('menuBtn').onclick=function(){ AudioEngine.init(); AudioEngine.sfx('click'); showMenu(); };
+  $('modalOverlay').addEventListener('click',function(e){
+    if(e.target===$('modalOverlay'))closeModal();
+  });
+  $('board').addEventListener('click',function(){ if(G.busy)G.skip=true; });
+  document.addEventListener('keydown',function(e){
+    if(e.code==='Space'){
+      e.preventDefault();
+      AudioEngine.init();
+      if($('modalOverlay').classList.contains('on'))return;
+      if(G.busy){ G.skip=true; return; }
+      if(G.mode==='base')baseSpin(null);
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
