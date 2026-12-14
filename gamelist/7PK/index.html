@@ -130,7 +130,7 @@ button{font-family:inherit;cursor:pointer}
 .btn.coral small{color:#ffe0d8}
 .subcontrols{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .subcontrols .btn{flex:1 1 30%;min-height:48px;font-size:15.5px}
-#doublePanel{scroll-margin-top:8px;display:none;border-color:var(--gold);background:rgba(80,52,0,.80);text-align:center;top:25%;left:0;right:0;width:95%;margin:0 auto;position:absolute;}
+#doublePanel{scroll-margin-top:8px;display:none;border-color:var(--gold);background:rgba(80,52,0,.45);text-align:center}
 #doublePanel.show{display:block}
 #doublePanel .dpot{font-size:clamp(22px,6vw,34px);font-weight:900;color:var(--gold)}
 #doubleCardWrap{display:flex;justify-content:center;margin:8px 0;container-type:inline-size}
@@ -423,11 +423,11 @@ main{display:flex;flex-direction:column}
 
     <h3>帶牌公式（核心）</h3>
     <p>位置關係：第 1 張帶第 5 張、第 2 張帶第 6 張、第 3 張帶第 7 張；第 4 張是隨機電子牌，不受公式影響。每局隨機決定「一帶」或「二帶」，整局三組都用同一種帶法，帶出的牌是下表該格候選牌之一（多數一帶 2 張、二帶 4 張，特殊格見表）。第二注翻開第 5 張後，即可確認本局帶法，進而推算第 7 張、反推第 2 張。</p>
-    <p>主牌分兩組查表：左表主牌為黑桃／紅心，右表主牌為方塊／梅花；同一格候選牌花色相同（鬼牌除外，<b style="color:#ff8fa3">JOK 紅</b>＝紅鬼、<b style="color:#9db4ff">JOK 黑</b>＝黑鬼）。主牌為鬼牌（紅、黑皆同）看左表第一列。</p>
+    <p>主牌分兩組查表：左表主牌為黑桃／紅心，右表主牌為方塊／梅花；同一格候選牌花色相同（鬼牌除外，<b style="color:#ff8fa3">JOK 紅</b>＝紅鬼、<b style="color:#9db4ff">JOK 黑</b>＝黑鬼）。主牌為鬼牌看左表前兩列：紅鬼與黑鬼一帶不同、二帶相同。</p>
     <div class="formula-grid" id="formulaTables"></div>
     <ul>
-      <li>範例：黑桃 A 一帶＝紅心 2／3、二帶＝紅心 4／5／6／7；方塊 A 一帶＝黑桃 2／3、二帶＝紅心 4／5／6／7；鬼牌一帶＝黑桃 A／紅心 A、二帶＝紅心 A／2／3。</li>
-      <li>特殊格：主牌 7 不分花色，一帶＝方塊 Q／K、二帶＝梅花 8／9／10／J；黑桃／紅心 4 二帶含紅鬼（方塊 A／2／3＋紅鬼），方塊／梅花 4 二帶只有方塊 A／2／3；黑桃／紅心 8 一帶＝方塊 A＋紅鬼，方塊／梅花 8 一帶只有梅花 A、二帶含黑鬼（黑桃 A／2／3＋黑鬼）。</li>
+      <li>範例：黑桃 A 一帶＝紅心 2／3、二帶＝紅心 4／5／6／7；方塊 A 一帶＝黑桃 2／3、二帶＝紅心 4／5／6／7；紅鬼一帶＝黑桃 A＋黑鬼、二帶＝紅心 A／2／3；黑鬼一帶＝紅心 A、二帶＝紅心 A／2／3。</li>
+      <li>特殊格：主牌 7 不分花色，一帶＝方塊 Q／K、二帶＝梅花 8／9／10／J；黑桃／紅心 4 二帶含紅鬼（方塊 A／2／3＋紅鬼），方塊／梅花 4 二帶只有方塊 A／2／3；黑桃／紅心 8 一帶＝方塊 A＋紅鬼，方塊／梅花 8 一帶只有梅花 A、二帶＝黑桃 A／2／3。</li>
       <li>本遊戲每一局都嚴格依上表產生：7 張不重複，候選與已用牌衝突時整局重新產生，玩家能真的用公式推牌。畫面下方的「帶牌公式提示」會即時列出候選（已排除已翻開的牌）與反推結果。</li>
     </ul>
 
@@ -486,9 +486,11 @@ function shuffle(arr){
 }
 /* 帶牌公式：硬編碼對照表（依機台公式表逐格抄錄，不再用推導規則）
    記法：S=♠ H=♥ C=♣ D=♦，後接點數；JR=紅鬼、JB=黑鬼。主牌 7 不分花色：一帶方塊 Q/K、二帶梅花 8/9/10/J
-   每列 [一帶候選, 二帶候選]。left=主牌黑桃/紅心，right=主牌方塊/梅花 */
+   每列 [一帶候選, 二帶候選]。left=主牌黑桃/紅心，right=主牌方塊/梅花
+   鬼牌主牌紅、黑分開：紅鬼一帶=黑桃A+黑鬼，黑鬼一帶=紅心A，兩者二帶皆=紅心A/2/3 */
 var BRING_TABLE={
-  joker:["SA HA","HA H2 H3"],
+  jokerRed:["SA JB","HA H2 H3"],
+  jokerBlack:["HA","HA H2 H3"],
   left:{
     1:["H2 H3","H4 H5 H6 H7"],
     2:["H4 H5","H8 H9 H10 HJ"],
@@ -512,7 +514,7 @@ var BRING_TABLE={
     5:["S10 SJ","D4 D5 D6 D7"],
     6:["SQ SK","D8 D9 D10 DJ"],
     7:["DQ DK","C8 C9 C10 CJ"],
-    8:["CA","SA S2 S3 JB"],
+    8:["CA","SA S2 S3"],
     9:["C2 C3","S4 S5 S6 S7"],
     10:["C4 C5","S8 S9 S10 SJ"],
     11:["C6 C7","SQ SK"],
@@ -534,7 +536,7 @@ function parseBringSpec(spec){
 /* 依帶法查表：mode 1=一帶 2=二帶；回傳候選牌陣列 */
 function bringCandidatesMode(card,mode){
   var row;
-  if(card.rank===0)row=BRING_TABLE.joker;
+  if(card.rank===0)row=(card.joker==="red"?BRING_TABLE.jokerRed:BRING_TABLE.jokerBlack);
   else if(card.suit===0||card.suit===1)row=BRING_TABLE.left[card.rank];
   else row=BRING_TABLE.right[card.rank];
   return parseBringSpec(row[mode-1]);
@@ -876,10 +878,10 @@ function updateUI(){
   var showDouble=G&&(pendingWin||G.showDouble);
   $("doublePanel").classList.toggle("show",!!showDouble);
   /* 手機上比倍面板出現時自動捲入畫面，避免被底部操作列擋住 */
-  <!-- if(showDouble&&!window.__dblShown&&!auto&& -->
-     <!-- window.matchMedia("(max-width:640px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)").matches){ -->
-    <!-- setTimeout(function(){$("doublePanel").scrollIntoView({behavior:"smooth",block:"start"});},60); -->
-  <!-- } -->
+  if(showDouble&&!window.__dblShown&&!auto&&
+     window.matchMedia("(max-width:640px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)").matches){
+    setTimeout(function(){$("doublePanel").scrollIntoView({behavior:"smooth",block:"start"});},60);
+  }
   window.__dblShown=!!showDouble;
   if(showDouble){
     $("doublePot").textContent=fmt(G.pot);
@@ -1111,12 +1113,15 @@ function buildRules(){
     var html='<div class="formula-box '+cls+'"><table>'+
       "<tr><th>主牌</th><th>一帶</th><th>二帶</th></tr>";
     if(withJokerRow){
-      var jk={suit:-1,rank:0,joker:"black"};
-      html+='<tr><td class="main"><span class="jokb">JOK</span> <span class="jokr">JOK</span></td><td>'+
-        candCell(bringCandidatesMode(jk,1))+"</td><td>"+
-        candCell(bringCandidatesMode(jk,2))+"</td></tr>";
+      var jkRed={suit:-1,rank:0,joker:"red"},jkBlack={suit:-1,rank:0,joker:"black"};
+      html+='<tr><td class="main"><span class="jokr">JOK 紅</span></td><td>'+
+        candCell(bringCandidatesMode(jkRed,1))+"</td><td>"+
+        candCell(bringCandidatesMode(jkRed,2))+"</td></tr>"+
+        '<tr><td class="main"><span class="jokb">JOK 黑</span></td><td>'+
+        candCell(bringCandidatesMode(jkBlack,1))+"</td><td>"+
+        candCell(bringCandidatesMode(jkBlack,2))+"</td></tr>";
     }else{
-      html+='<tr><td colspan="3">&nbsp;</td></tr>'; /* 與左表鬼牌列等高，A 列對齊 */
+      html+='<tr><td colspan="3">&nbsp;</td></tr><tr><td colspan="3">&nbsp;</td></tr>'; /* 與左表紅、黑鬼兩列等高，A 列對齊 */
     }
     for(var r=1;r<=13;r++){
       var main={suit:repSuit,rank:r};
