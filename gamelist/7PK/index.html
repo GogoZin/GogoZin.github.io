@@ -130,7 +130,7 @@ button{font-family:inherit;cursor:pointer}
 .btn.coral small{color:#ffe0d8}
 .subcontrols{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .subcontrols .btn{flex:1 1 30%;min-height:48px;font-size:15.5px}
-#doublePanel{scroll-margin-top:8px;display:none;border-color:var(--gold);background:rgba(80,52,0,.45);text-align:center}
+#doublePanel{scroll-margin-top:8px;display:none;border-color:var(--gold);background:rgba(85,42,60,90);text-align:center;z-index:9999;top:28%;left:0;right:0;width:100%;margin:0 auto;position:absolute;}
 #doublePanel.show{display:block}
 #doublePanel .dpot{font-size:clamp(22px,6vw,34px);font-weight:900;color:var(--gold)}
 #doubleCardWrap{display:flex;justify-content:center;margin:8px 0;container-type:inline-size}
@@ -878,10 +878,10 @@ function updateUI(){
   var showDouble=G&&(pendingWin||G.showDouble);
   $("doublePanel").classList.toggle("show",!!showDouble);
   /* 手機上比倍面板出現時自動捲入畫面，避免被底部操作列擋住 */
-  if(showDouble&&!window.__dblShown&&!auto&&
-     window.matchMedia("(max-width:640px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)").matches){
-    setTimeout(function(){$("doublePanel").scrollIntoView({behavior:"smooth",block:"start"});},60);
-  }
+  <!-- if(showDouble&&!window.__dblShown&&!auto&& -->
+     <!-- window.matchMedia("(max-width:640px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)").matches){ -->
+    <!-- setTimeout(function(){$("doublePanel").scrollIntoView({behavior:"smooth",block:"start"});},60); -->
+  <!-- } -->
   window.__dblShown=!!showDouble;
   if(showDouble){
     $("doublePot").textContent=fmt(G.pot);
