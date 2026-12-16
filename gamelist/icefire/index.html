@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>風火-線上老虎機-魔龍傳奇</title>
+<title>風火-線上-魔龍傳奇</title>
 <style>
 :root{
   --gold:#f3c969;--gold2:#b8862e;--gold3:#ffe9a8;--ink:#0a0e24;
@@ -683,19 +683,39 @@ var CHEST_OPEN='<img class="chestImg" src="data:image/jpeg;base64,/9j/4AAQSkZJRg
 "use strict";
 /* ================= state ================= */
 var $=function(id){return document.getElementById(id);};
+/* 共用餘額：統一以索爾之槌 thorHammerH5_v1 的 balance 為基準，寫回時保留該存檔其他欄位；
+   本款的押注/音樂/音效/加速/統計/彩金仍存 molong-v1，不再讀寫其中的舊 balance。 */
+var SHARED_BALANCE_KEY="thorHammerH5_v1";
+function sharedBalanceRead(){try{var d=JSON.parse(localStorage.getItem(SHARED_BALANCE_KEY)||"null");if(d&&typeof d.balance==="number"&&isFinite(d.balance))return d.balance;}catch(e){}return null;}
+function sharedBalanceWrite(v){try{var d=null;try{d=JSON.parse(localStorage.getItem(SHARED_BALANCE_KEY)||"null");}catch(e){}if(!d||typeof d!=="object"||Array.isArray(d))d={};d.balance=v;localStorage.setItem(SHARED_BALANCE_KEY,JSON.stringify(d));}catch(e){}}
 var store={
   load:function(){try{return JSON.parse(localStorage.getItem("molong-v1")||"null");}catch(e){return null;}},
-  save:function(){try{localStorage.setItem("molong-v1",JSON.stringify({balance:S.balance,betIdx:S.betIdx,music:S.music,sfx:S.sfx,turbo:S.turbo,stats:S.stats,jp:S.jp}));}catch(e){}}
+  save:function(){sharedBalanceWrite(S.balance);try{localStorage.setItem("molong-v1",JSON.stringify({betIdx:S.betIdx,music:S.music,sfx:S.sfx,turbo:S.turbo,stats:S.stats,jp:S.jp}));}catch(e){}}
 };
 var saved=store.load()||{};
+var initialSharedBalance=sharedBalanceRead();
+if(initialSharedBalance===null){initialSharedBalance=100000;sharedBalanceWrite(initialSharedBalance);}
 var S={
-  balance:(typeof saved.balance==="number"?saved.balance:10000),
+  balance:initialSharedBalance,
   betIdx:(typeof saved.betIdx==="number"?saved.betIdx:3),
   music:saved.music!==false,sfx:saved.sfx!==false,turbo:!!saved.turbo,
   busy:false,autoLeft:0,inFG:false,fgLeft:0,fgTotal:0,fgBet:0,spinWin:0,
   jp:saved.jp||{mini:1280,minor:5680,major:28600,grand:128800},
   stats:saved.stats||{spins:0,wagered:0,won:0,fgCount:0,biggest:0,chests:0,jpWins:0}
 };
+/* 餘額每次變動（扣押注/贏分/寶箱/彩金/補充/重置）即時寫回共用基準，中途離開或換台也不遺失 */
+(function(){
+  var bal=S.balance;
+  Object.defineProperty(S,"balance",{enumerable:true,configurable:true,
+    get:function(){return bal;},
+    set:function(v){bal=v;sharedBalanceWrite(bal);}});
+  /* 其他分頁/其他老虎機改了共用餘額時同步進來（直接改 bal，不回寫以免互相觸發） */
+  window.__wfSharedBalanceSync=function(){var v=sharedBalanceRead();if(v!==null&&v!==bal){bal=v;try{refreshMeters();}catch(e){}}};
+  window.addEventListener("storage",function(e){if(e.key===SHARED_BALANCE_KEY)window.__wfSharedBalanceSync();});
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)window.__wfSharedBalanceSync();});
+  window.addEventListener("focus",function(){window.__wfSharedBalanceSync();});
+  window.addEventListener("pageshow",function(){window.__wfSharedBalanceSync();});
+})();
 function bet(){return BETS[S.betIdx];}
 function fmt(n){return Math.round(n).toLocaleString("en-US");}
 function speed(){return S.turbo?0.45:1;}
@@ -1226,6 +1246,7 @@ async function doSpin(){
   if(S.busy||S.inFG)return;
   if(window.__wfCanPlay&&!window.__wfCanPlay()){if(window.__wfBlocked)window.__wfBlocked();return;}
   audioInit();
+  window.__wfSharedBalanceSync();
   var betAmt=bet();
   if(S.balance<betAmt){SFX.deny();toast("餘額不足，請補充或降低押注");stopAuto();return;}
   S.busy=true;lockUI(true);
@@ -1265,6 +1286,7 @@ async function buyFG(){
   var cost=bet()*100;
   var ok=await confirmDialog("購買免費遊戲","以 "+fmt(cost)+"（100×押注）直接進入 10 場免費遊戲？");
   if(!ok)return;
+  window.__wfSharedBalanceSync();
   if(S.balance<cost){SFX.deny();toast("餘額不足以購買免費遊戲");return;}
   stopAuto();
   S.busy=true;lockUI(true);
@@ -1332,7 +1354,7 @@ $("sfxBtn").addEventListener("click",function(){
   store.save();SFX.click();
 });
 $("topupBtn").addEventListener("click",function(){
-  audioInit();S.balance+=10000;refreshMeters();store.save();SFX.coin();
+  audioInit();window.__wfSharedBalanceSync();S.balance+=10000;refreshMeters();store.save();SFX.coin();
   toast("已補充 10,000");coinRain(24);
 });
 $("rulesBtn").addEventListener("click",function(){audioInit();SFX.click();$("rulesOverlay").classList.add("show");});
@@ -1341,9 +1363,9 @@ document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",function(){$(b.dataset.close).classList.remove("show");SFX.click();});
 });
 $("resetBtn").addEventListener("click",async function(){
-  var ok=await confirmDialog("重置進度","將清除餘額、統計與彩金累積，恢復初始狀態？");
+  var ok=await confirmDialog("重置進度","將清除共用餘額（恢復 100,000）、本款統計與彩金累積，恢復初始狀態？");
   if(!ok)return;
-  S.balance=10000;S.betIdx=3;S.jp={mini:1280,minor:5680,major:28600,grand:128800};
+  S.balance=100000;S.betIdx=3;S.jp={mini:1280,minor:5680,major:28600,grand:128800};
   S.stats={spins:0,wagered:0,won:0,fgCount:0,biggest:0,chests:0,jpWins:0};
   S.spinWin=0;refreshMeters();refreshJP();renderStats();store.save();
   toast("進度已重置");
@@ -1562,7 +1584,7 @@ console.log("魔龍傳奇 selftest:",window.__selftest.map(function(t){return (t
 </style>
 <script>
 /* WF 多人選台 SDK — 內嵌於單檔遊戲，零外部引用（整合版，協定與原 SDK 相同）。
-   serverUrl 指向已部署的 Cloudflare Worker；餘額維持遊戲自己的 localStorage，SDK 不碰。
+   serverUrl 指向已部署的 Cloudflare Worker；餘額為九款共用（thorHammerH5_v1 的 balance），SDK 不碰。
    選台畫面：擬真機台卡片（燈號/轉輪窗/LED 數據）、狀態計數、只看空台篩選、
    未進 BONUS 轉數排序；主題素材由遊戲以 opts.art / opts.sideArt 注入。 */
 (function (global) {
@@ -1916,7 +1938,7 @@ console.log("魔龍傳奇 selftest:",window.__selftest.map(function(t){return (t
 /* ===== 魔龍傳奇 × WF 多人選台串接 =====
    進遊戲先選台（WF_DRAGON_1～50），入座後才能旋轉；每轉結算回報該台數據
    （押注含購買免遊、贏分含免費遊戲/寶箱/彩金、是否觸發 BONUS）；
-   連不上伺服器可離線單機遊玩。餘額維持原 localStorage，不動遊戲邏輯。 */
+   連不上伺服器可離線單機遊玩。餘額共用索爾之槌 thorHammerH5_v1 的 balance，不動遊戲邏輯。 */
 (function () {
   'use strict';
   var wfOffline = false, wf = null, lastRejoinTry = 0;

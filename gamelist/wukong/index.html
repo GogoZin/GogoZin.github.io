@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>風火-線上老虎機-超悟空</title>
+<title>風火-線上-超悟空</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -460,7 +460,7 @@ body.pageHidden .walkWrap,body.pageHidden .walkSpr img,body.pageHidden .wShadow2
 <button class="tbtn" id="btnReset">重置機台</button>
 </div>
 <p class="note">音量 <input type="range" id="volRange" min="0" max="100" value="80" aria-label="音量"></p>
-<p class="note">進度（枚數、設定、數據、MT／BONUS 狀態與偏好）會自動保存於此瀏覽器，關閉重開自動接續；「重置機台」會清除存檔回到初始。鍵盤：空白鍵＝拉桿、Z / X / C＝左中右 STOP、B＝BET、M＝MAX BET。虛擬枚數展示版，無真實金錢交易。</p>
+<p class="note">CREDIT 與共用餘額換算：10000 餘額＝1 枚遊戲幣，枚數增減即時寫回共用餘額（不足 10000 的餘數保留）。進度（枚數、設定、數據、MT／BONUS 狀態與偏好）會自動保存於此瀏覽器，關閉重開自動接續；「重置機台」會清除存檔回到初始（共用餘額不重置）。鍵盤：空白鍵＝拉桿、Z / X / C＝左中右 STOP、B＝BET、M＝MAX BET。虛擬枚數展示版，無真實金錢交易。</p>
 <div class="closeRow"><button class="closeBtn" data-close="dataModal">關閉</button></div>
 </div>
 </div>
@@ -711,6 +711,54 @@ const G={
 不會卡在半局、也不會重複払出。儲存被封鎖時靜默略過，遊戲照常。 */
 const SAVE_KEY='chao-wu-kong-save-v1';
 const PREFS_KEY='chao-wu-kong-prefs-v1'; /* 設定/偏好獨立保存，旋轉中變更也不遺失 */
+
+/* ---------- 共用餘額：以索爾之槌 thorHammerH5_v1 的 balance 為基準 ----------
+   換算：10000 餘額 = 1 枚遊戲幣（CREDIT）。載入 CREDIT=floor(balance/10000)
+   （例 balance 100萬→100枚、80萬→80枚；不存在以 100000 建立→10枚，保留該 key 其他欄位）；
+   CREDIT 變動（投幣/払出/開分/補充）以差額×10000 即時寫回 balance，
+   不足 10000 的餘數留在 balance 不吞掉（例 balance 1,005,000→100枚，玩到 80枚後 balance=805,000）；
+   原存檔其他狀態照舊，但 CREDIT 不再以原 key 為準。 */
+const SHARED_BALANCE_KEY='thorHammerH5_v1';
+const SHARED_COIN_RATE=10000; /* 10000 餘額 = 1 枚 CREDIT */
+let _sharedLast=null;    /* 上次與共用餘額同步的 CREDIT 枚數；null=尚未載入，不寫回避免覆蓋 */
+let _sharedPending=false;/* 遊玩中收到外部變更，待結算回 idle 再套用 */
+function _sharedObj(){
+  try{const o=JSON.parse(localStorage.getItem(SHARED_BALANCE_KEY)||'null');
+    return (o&&typeof o==='object')?o:null;}catch(e){return null;}
+}
+function readSharedBalance(){
+  const o=_sharedObj();
+  const b=o?Math.floor(Number(o.balance)):NaN;
+  if(Number.isFinite(b)&&b>=0)return b;
+  try{const n=o||{};n.balance=100000;
+    localStorage.setItem(SHARED_BALANCE_KEY,JSON.stringify(n));}catch(e){}
+  return 100000;
+}
+function writeSharedBalance(v){
+  v=Math.max(0,Math.floor(Number(v)||0));
+  try{const o=_sharedObj()||{};o.balance=v;
+    localStorage.setItem(SHARED_BALANCE_KEY,JSON.stringify(o));}catch(e){}
+}
+/* CREDIT 變動以差額×10000 即時寫回 balance（updateUI 時檢查，值未變不寫）；
+   以目前 balance 為底加減差額，不足 10000 的餘數與外部變更都保留 */
+function syncCreditToShared(){
+  if(_sharedLast===null)return;
+  if(G.credit===_sharedLast)return;
+  const delta=G.credit-_sharedLast;
+  writeSharedBalance(readSharedBalance()+delta*SHARED_COIN_RATE);
+  _sharedLast=G.credit;
+}
+/* 從共用餘額同步 CREDIT；遊玩中不覆蓋進行中狀態，僅標記待結算後套用 */
+function applySharedBalance(){
+  if(G.phase!=='idle'){_sharedPending=true;return;}
+  _sharedPending=false;
+  const coins=Math.floor(readSharedBalance()/SHARED_COIN_RATE);
+  _sharedLast=coins;
+  if(G.credit!==coins){G.credit=coins;updateUI();}
+}
+window.addEventListener('storage',e=>{if(e.key===SHARED_BALANCE_KEY)applySharedBalance();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)applySharedBalance();});
+window.addEventListener('focus',applySharedBalance);
 function prefsObj(){
   return{setting:G.setting,fast:G.fast,auto:G.auto,showMt:G.showMt,
     sound:AudioSys.enabled,vol:AudioSys.vol};
@@ -1241,6 +1289,7 @@ function bgmForMode(){
 
 /* ---------- UI 更新 ---------- */
 function updateUI(){
+  syncCreditToShared();
   $('cCredit').textContent=G.credit;
   $('cPayout').textContent=G.payout;
   $('cBet').textContent=G.bet;
@@ -1326,7 +1375,7 @@ function pressLever(){
     const mb=maxBet();
     if(G.credit<mb){setBanner('枚數不足！','請按「開分 +1000」補充',2200);AudioSys.miss();
       $('btnCoin').focus();return;}
-    G.credit-=mb;G.bet=mb;G.betPaid=true;AudioSys.coin();
+    G.credit-=mb;G.bet=mb;G.betPaid=true;AudioSys.coin();syncCreditToShared();
   }
   const bet=G.bet;
   G.phase='spinning';G.payout=0;G.winLampOn=G.winLampOn&&G.mode==='pending';
@@ -1631,6 +1680,7 @@ function settle(){
     G.replayNext=isReplay;
     if(!isReplay){G.bet=0;G.betPaid=false;}
     G.phase='idle';G.spin=null;
+    if(_sharedPending)applySharedBalance();
     setNaviUI(null);
     AudioSys.setBgm(bgmForMode());
     updateUI();
@@ -1756,7 +1806,9 @@ $('rulesBody').innerHTML=`
 <h3>展示版推定項目</h3>
 <p class="note">JAC遊戲結構（12G／8回入賞）、上乘抽選發生率、舞台別超BIG突入係數、？導航發生率、演出發生率為依攻略與解析平均值（超BIG約666枚／通常BIG約370枚／MT平均繼續G數／出玉率）調校的推定值。圖形為原創SVG、聲音為WebAudio原創合成，未使用原廠圖檔與原曲旋律。虛擬枚數展示，無真實金錢交易。</p>
 <h3>進度保存</h3>
-<p>枚數、設定（1～6）、數據統計、舞台／MONKEY TIME／BONUS 進行狀態與音效、加速等偏好，會在每局結算後自動保存於瀏覽器（localStorage），關閉重開自動接續上次進度。旋轉中途關閉會回到該局開始前的狀態；AUTO 若為開啟狀態，重開後於首次觸碰畫面後接續。數據面板的「重置機台」會清除存檔並回到初始狀態。瀏覽器封鎖儲存（如無痕模式）時遊戲照常可玩，只是無法保存。</p>
+<p>枚數、設定（1～6）、數據統計、舞台／MONKEY TIME／BONUS 進行狀態與音效、加速等偏好，會在每局結算後自動保存於瀏覽器（localStorage），關閉重開自動接續上次進度。旋轉中途關閉會回到該局開始前的狀態；AUTO 若為開啟狀態，重開後於首次觸碰畫面後接續。數據面板的「重置機台」會清除存檔並回到初始狀態（共用餘額不重置）。瀏覽器封鎖儲存（如無痕模式）時遊戲照常可玩，只是無法保存。</p>
+<h3>共用餘額換算</h3>
+<p>CREDIT 與各老虎機共用餘額連動：<b>10000 餘額＝1 枚遊戲幣</b>。進入遊戲時 CREDIT＝共用餘額÷10000（取整數，例如餘額 100 萬＝100 枚、80 萬＝80 枚）；投幣、払出、開分等枚數增減會以每枚 10000 餘額即時寫回共用餘額，不足 10000 的餘數會保留在餘額中不消失。</p>
 <div class="closeRow"><button class="closeBtn" data-close="rulesModal">關閉</button></div>`;
 bindCloseBtns();
 }
@@ -1868,8 +1920,9 @@ replayDenom:+(normalG/replay).toFixed(2),bellDenom:+(normalG/bell).toFixed(2)};
 
 /* ---------- 事件綁定 / 初始化 ---------- */
 function resetGame(){
-clearSave(); /* 重置同時清除存檔，回到初始狀態 */
-Object.assign(G,{setting:1,credit:1000,bet:0,payout:0,phase:'idle',mode:'normal',
+clearSave(); /* 重置同時清除存檔，回到初始狀態（共用餘額不重置） */
+const _sb=Math.floor(readSharedBalance()/SHARED_COIN_RATE);_sharedLast=_sb;
+Object.assign(G,{setting:1,credit:_sb,bet:0,payout:0,phase:'idle',mode:'normal',
 auto:false,autoArmed:true,fast:false,showMt:false,
 totalG:0,totalBet:0,totalOut:0,bigCount:0,regCount:0,superCount:0,
 sinceBig:0,mtDet:0,mtNormal:false,pending:null,bonus:null,jac:null,
@@ -1918,6 +1971,7 @@ else if(e.key==='m'||e.key==='M')pressBet(3);
 });
 document.addEventListener('pointerdown',()=>{AudioSys.init();G.autoArmed=true;},{once:true});
 const _loaded=loadSave();
+applySharedBalance(); /* CREDIT 以共用餘額換算（索爾之槌 balance，每 10000 餘額＝1 枚）為準 */
 if(_loaded==='full'){
 syncPrefUI();
 if(G.mode==='bigSmall'&&G.bonus&&G.bonus.super)

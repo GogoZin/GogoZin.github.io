@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>風火-線上老虎機-神將三太子</title>
+<title>風火-線上-神將三太子</title>
 <style>
 :root{color-scheme:dark;--gold:#ffd34d;--gold2:#ff9d2e;--red:#c8102e;--ink:#fff7e0;--panel:rgba(43,10,26,.88);--line:rgba(255,196,64,.55)}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -513,10 +513,44 @@ function evalLines(b){const raw=[];
 /*LOGIC-END*/
 /* ---------- state ---------- */
 const BETS=[10,20,50,100,200,500,1000,2000,5000,10000];
+/*SHARED-BALANCE-START*/
 let S={credit:100000,betIdx:3,petals:0,sound:true,speed:1,
  stats:{spins:0,wagered:0,won:0,maxWin:0,fg:0,rowClear:0,lotus:0},hist:[]};
-try{const raw=localStorage.getItem("sjtz_v1");if(raw){const p=JSON.parse(raw);if(p&&typeof p.credit==="number")S=Object.assign(S,p)}}catch(e){}
-function save(){try{localStorage.setItem("sjtz_v1",JSON.stringify(S))}catch(e){}}
+/* 本遊戲設定（押注/花瓣/音效/速度/統計）照舊存 sjtz_v1；餘額不存這裡，
+   統一以索爾之槌的 thorHammerH5_v1.balance 為共用基準（所有老虎機共用同一餘額）。 */
+try{const raw=localStorage.getItem("sjtz_v1");if(raw){const p=JSON.parse(raw);
+ if(p&&typeof p==="object"&&!Array.isArray(p)){const{credit:_old,...settings}=p;S=Object.assign(S,settings)}}}catch(e){}
+const SHARED_KEY="thorHammerH5_v1";
+function sharedDefaults(balance){return{balance:balance,betIdx:3,turbo:false,soundOn:true,musicOn:true,
+ jpGrowth:{grand:0,major:0,minor:0,mini:0},
+ stats:{spins:0,totalBet:0,totalWin:0,biggest:0,bonusCount:0,buyCount:0,jpCount:0},history:[]}}
+function readShared(){try{const raw=localStorage.getItem(SHARED_KEY);
+ if(raw==null)return{raw:null,data:null};const d=JSON.parse(raw);
+ return{raw:raw,data:(d&&typeof d==="object"&&!Array.isArray(d))?d:null}}catch(e){return{raw:"",data:null}}}
+function validBalance(d){return d&&typeof d.balance==="number"&&isFinite(d.balance)}
+/* 載入：讀共用餘額；不存在（或無有效 balance）以 100,000 建立，保留索爾之槌其他欄位 */
+function loadSharedBalance(){const{data}=readShared();
+ if(validBalance(data))return data.balance;
+ if(data){data.balance=100000;try{localStorage.setItem(SHARED_KEY,JSON.stringify(data))}catch(e){}return 100000}
+ try{localStorage.setItem(SHARED_KEY,JSON.stringify(sharedDefaults(100000)))}catch(e){}
+ return 100000}
+S.credit=loadSharedBalance();
+/* 餘額變動即時寫回共用基準（只改 balance，保留索爾之槌其他欄位） */
+function writeSharedBalance(){try{const{data}=readShared();
+ const d=data||sharedDefaults(S.credit);d.balance=S.credit;
+ localStorage.setItem(SHARED_KEY,JSON.stringify(d))}catch(e){}}
+function save(){try{const{credit:_c,...settings}=S;
+ localStorage.setItem("sjtz_v1",JSON.stringify(settings))}catch(e){}
+ writeSharedBalance()}
+/* 其他分頁/其他老虎機改了共用餘額時同步；切回前景也重新抓取 */
+function syncSharedBalance(){const{raw,data}=readShared();
+ if(validBalance(data)){if(data.balance!==S.credit){S.credit=data.balance;upd()}}
+ else if(raw==null)writeSharedBalance()}
+window.addEventListener("storage",e=>{if(e.key===SHARED_KEY||e.key===null)syncSharedBalance()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSharedBalance()});
+window.addEventListener("focus",syncSharedBalance);
+window.addEventListener("pageshow",syncSharedBalance);
+/*SHARED-BALANCE-END*/
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString("en-US");
 let board=[],busy=false,autoLeft=0,inFG=false,fgLeft=0,fgTotal=0,fgPetals=0,curMult=1,pace=1;
@@ -771,9 +805,9 @@ async function runFG(bet){inFG=true;document.body.classList.add("fgmode");
 async function doSpin(){if(busy)return;if(window.__wfCanPlay&&!window.__wfCanPlay()){autoLeft=0;updAuto();if(window.__wf)window.__wf.openLobby();return}const bet=BETS[S.betIdx];
  if(S.credit<bet){banner("餘額不足，請至統計補充點數",2000);openStat();return}
  busy=true;setControlsBusy(true);
- startBGM();S.credit-=bet;S.stats.spins++;S.stats.wagered+=bet;$("winV").textContent="0";upd();
+ startBGM();S.credit-=bet;S.stats.spins++;S.stats.wagered+=bet;$("winV").textContent="0";upd();save();
  let win=await playSpin(false,bet);
- S.credit+=win;S.stats.won+=win;$("winV").textContent=fmt(win);upd();
+ S.credit+=win;S.stats.won+=win;$("winV").textContent=fmt(win);upd();save();
  if(win>S.stats.maxWin)S.stats.maxWin=win;
  if(win>=bet*15&&S.petals<PETAL_NEED){sfx.big();nezhaAct("celebrate");
   const b=boardEl.getBoundingClientRect();burst(b.left+b.width/2,b.top+b.height/3,70,45,false);
@@ -997,7 +1031,7 @@ document.addEventListener("pointerdown",()=>{audio();if(AC&&AC.state==="suspende
 </style>
 <script>
 /* WF 多人選台 SDK — 內嵌於單檔遊戲，零外部引用（協定與索爾之槌已驗證版相同）。
-   serverUrl 指向已部署的 Cloudflare Worker；餘額維持遊戲自己的 localStorage，SDK 不碰。
+   serverUrl 指向已部署的 Cloudflare Worker；餘額為全老虎機共用（索爾之槌 thorHammerH5_v1.balance），SDK 不碰。
    美化版選台：擬真機台卡片（燈號/螢幕/熱度條）、主題背景、篩選空台、排序；
    自己的保留台可點回座並顯示倒數、暱稱跳脫防注入、斷線僅本局已入座時自動回座。 */
 (function (global) {
@@ -1343,7 +1377,7 @@ document.addEventListener("pointerdown",()=>{audio();if(AC&&AC.state==="suspende
 /* ===== 神將三太子 × WF 多人選台串接 =====
    進遊戲先選台（WF_NEZHA_1～50），入座後才能旋轉；每轉結算回報該台數據
    （押注／贏分含 FREE GAME／是否進 BONUS）；連不上可離線單機。
-   餘額維持原 localStorage，不動遊戲邏輯與版面。 */
+   餘額與其他老虎機共用（索爾之槌 thorHammerH5_v1.balance），不動遊戲邏輯與版面。 */
 (function () {
   'use strict';
   var wfOffline = false, wf = null, lastRejoinTry = 0;

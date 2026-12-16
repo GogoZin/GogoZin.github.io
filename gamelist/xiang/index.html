@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>風火-線上老虎機-祥瑞四聖</title>
+<title>風火-線上-祥瑞四聖</title>
 <meta name="description" content="祥瑞四聖：青龍、朱雀、白虎、玄武四聖降臨，特殊輪翻倍開，蠃魚一出進 FREE GAME。純 H5 單檔遊戲，虛擬點數娛樂。">
 <style>
 :root{
@@ -528,7 +528,7 @@ header,#msgBar,#controls{width:min(1320px,100%)}
   <div id="msgBar">青龍 · 朱雀 · 白虎 · 玄武 — 四聖降臨，祝您好運！</div>
 
   <div id="controls">
-    <div class="meter"><label>點數 CREDIT</label><div class="val" id="creditVal">10,000</div></div>
+    <div class="meter"><label>點數 CREDIT</label><div class="val" id="creditVal">100,000</div></div>
     <div class="betbox">
       <button class="stepbtn" id="betMinus" aria-label="減少押注">−</button>
       <div class="meter" style="flex:none;min-width:86px;text-align:center"><label>押注 BET</label><div class="val" id="betVal">100</div></div>
@@ -647,10 +647,40 @@ function evaluate(grid,mults){ /* grid[row][col]; mults[row]=特殊輪倍數或�
 }
 /* ================= 狀態與存檔 ================= */
 const SAVE_KEY="xiangRuiSiSheng.v1";
-let S={credit:10000,betIdx:3,sound:true,bgm:true,turbo:false,
+/* 共用餘額：所有老虎機統一以索爾之槌 localStorage「thorHammerH5_v1」的
+   balance 為唯一基準，讀寫都走這裡（寫回時保留該紀錄其他欄位不動）；
+   本款的押注/音效/統計/紀錄照舊存 SAVE_KEY，不再存 credit。
+   基準不存在（或 balance 非數字）時以 100000 建立。 */
+const SHARED_BALANCE_KEY="thorHammerH5_v1";
+const SHARED_BALANCE_DEFAULT=100000;
+let S={credit:SHARED_BALANCE_DEFAULT,betIdx:3,sound:true,bgm:true,turbo:false,
   stats:{spins:0,wagered:0,won:0,biggest:0,fg:0,fgWon:0},history:[]};
-try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&typeof d.credit==="number")S=Object.assign(S,d)}}catch(e){}
-function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);
+  if(d&&typeof d==="object"&&!Array.isArray(d)){const{credit:_ownCredit,...rest}=d;S=Object.assign(S,rest)}}}catch(e){}
+function readSharedRecord(){try{const raw=localStorage.getItem(SHARED_BALANCE_KEY);
+  if(raw==null)return null;const d=JSON.parse(raw);
+  return(d&&typeof d==="object"&&!Array.isArray(d))?d:null}catch(e){return null}}
+let lastSharedBalance=null; /* 本頁最後讀到/寫入的共用餘額，用差額合併外部變動 */
+function writeSharedBalance(v){try{const d=readSharedRecord()||{};d.balance=v;
+  localStorage.setItem(SHARED_BALANCE_KEY,JSON.stringify(d));lastSharedBalance=v}catch(e){}}
+function loadSharedBalance(){const d=readSharedRecord();
+  if(d&&typeof d.balance==="number"&&isFinite(d.balance)){lastSharedBalance=d.balance;return d.balance}
+  writeSharedBalance(SHARED_BALANCE_DEFAULT);return SHARED_BALANCE_DEFAULT}
+S.credit=loadSharedBalance();
+/* 其他分頁/其他老虎機改了共用餘額時，以差額併入目前點數（不覆蓋本局未結算的扣款/贏分） */
+function syncSharedBalance(){const d=readSharedRecord();
+  if(!d||typeof d.balance!=="number"||!isFinite(d.balance))return;
+  if(lastSharedBalance==null){lastSharedBalance=d.balance;S.credit=d.balance}
+  else if(d.balance!==lastSharedBalance){S.credit+=d.balance-lastSharedBalance;lastSharedBalance=d.balance}
+  else return;
+  if(typeof refreshMeters==="function")refreshMeters()}
+function save(){syncSharedBalance(); /* 寫回前先併入外部變動，避免覆蓋其他機台的餘額變化 */
+  try{const{credit:_credit,...rest}=S;localStorage.setItem(SAVE_KEY,JSON.stringify(rest))}catch(e){}
+  writeSharedBalance(S.credit)}
+addEventListener("storage",e=>{if(e.key===SHARED_BALANCE_KEY||e.key===null)syncSharedBalance()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSharedBalance()});
+addEventListener("focus",syncSharedBalance);
+addEventListener("pageshow",syncSharedBalance);
 let busy=false,autoLeft=0,fgLeft=0,fgTotal=0,fgBet=0,curGrid=null,curSpecial=null;
 const bet=()=>BETS[S.betIdx];
 /* ================= 音效（WebAudio 原創合成） ================= */
@@ -970,7 +1000,7 @@ window.__wfAssets={bg:ASSETS.bg,medallion:ASSETS.medallion,dragon:ASSETS.dragon,
 async function spinOnce(){
   if(busy)return;
   if(window.__wfCanPlay&&!window.__wfCanPlay()){toast("請先選台入座（或離線單機遊玩）");if(window.__wfOpenLobby)window.__wfOpenLobby();return}
-  AudioSys.resume();AudioSys.startBgm();
+  AudioSys.resume();AudioSys.startBgm();syncSharedBalance();
   if(S.credit<bet()){toast("點數不足，請至選單補充點數");openModal("menuModal");autoLeft=0;refreshMeters();return}
   busy=true;
   const wfBet=bet(),wfWonBefore=S.stats.won;
@@ -1005,10 +1035,10 @@ $("autoBtn").addEventListener("click",()=>{
   b.addEventListener("click",()=>{closeModal("autoModal");autoLeft=n;refreshMeters();spinOnce()});
   $("autoRow").appendChild(b);
 });
-$("topupBtn").addEventListener("click",()=>{S.credit+=10000;save();refreshMeters();AudioSys.coinSnd();toast("已補充 10,000 點")});
+$("topupBtn").addEventListener("click",()=>{syncSharedBalance();S.credit+=10000;save();refreshMeters();AudioSys.coinSnd();toast("已補充 10,000 點")});
 $("resetBtn").addEventListener("click",()=>{
   if($("resetBtn").dataset.arm){localStorage.removeItem(SAVE_KEY);
-    S={credit:10000,betIdx:3,sound:S.sound,bgm:S.bgm,turbo:false,stats:{spins:0,wagered:0,won:0,biggest:0,fg:0,fgWon:0},history:[]};
+    S={credit:S.credit,betIdx:3,sound:S.sound,bgm:S.bgm,turbo:false,stats:{spins:0,wagered:0,won:0,biggest:0,fg:0,fgWon:0},history:[]};
     save();refreshMeters(0);closeModal("menuModal");toast("進度已重置");delete $("resetBtn").dataset.arm;$("resetBtn").textContent="重置進度";
   }else{$("resetBtn").dataset.arm="1";$("resetBtn").textContent="確定重置？再按一次";
     setTimeout(()=>{delete $("resetBtn").dataset.arm;$("resetBtn").textContent="重置進度"},3000)}
@@ -1221,7 +1251,7 @@ addEventListener("pointerdown",()=>{AudioSys.resume();AudioSys.startBgm()},{once
 </style>
 <script>
 /* WF 多人選台 SDK — 內嵌於單檔遊戲，零外部引用（整合版，協定與原 SDK 相同）。
-   serverUrl 指向已部署的 Cloudflare Worker；餘額維持遊戲自己的 localStorage，SDK 不碰。
+   serverUrl 指向已部署的 Cloudflare Worker；餘額為全老虎機共用（索爾之槌 thorHammerH5_v1 的 balance），SDK 不碰。
    整合版調整：選台畫面暱稱/連線狀態/離線與返回按鈕、自己的保留台可點回座並顯示倒數、
    玩家暱稱跳脫防注入、斷線僅在「本局已入座」時自動回座（重新進遊戲先選台）、
    回到前景立即補心跳、錯誤以 callback 通知（不用 alert）。 */
@@ -1577,7 +1607,7 @@ addEventListener("pointerdown",()=>{AudioSys.resume();AudioSys.startBgm()},{once
 <script>
 /* ===== 祥瑞四聖 × WF 多人選台串接 =====
    進遊戲先選台（WF_BEASTS_1～50），入座後才能旋轉；每轉結算回報該台數據；
-   連不上伺服器可離線單機遊玩。餘額維持原 localStorage，不動遊戲邏輯。 */
+   連不上伺服器可離線單機遊玩。餘額走共用基準（索爾之槌 thorHammerH5_v1 的 balance），不動遊戲邏輯。 */
 (function () {
   'use strict';
   var wfOffline = false, wf = null, lastRejoinTry = 0;

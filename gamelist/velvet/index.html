@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>風火-線上老虎機-夜惑金虎 VELVET TIGER</title>
+  <title>風火-線上-夜惑金虎 VELVET TIGER</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231b0810' stroke='%23f6d27a' stroke-width='3'/%3E%3Cpath d='M32 12l16 18-16 22-16-22z' fill='%23e7b252'/%3E%3Cpath d='M32 12L16 30h32z' fill='%23fff0c4' opacity='.55'/%3E%3C/svg%3E">
   <style>
 /* ==========================================================================
@@ -2172,7 +2172,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
       <div class="hud" role="group" aria-label="遊戲數據">
         <div class="hud-cell">
           <span class="hud-label">餘額 <em>BALANCE</em></span>
-          <strong class="hud-value" id="balance">10,000</strong>
+          <strong class="hud-value" id="balance">100,000</strong>
         </div>
         <div class="hud-cell hud-win" id="hudWin">
           <span class="hud-label">贏分 <em>WIN</em></span>
@@ -2508,8 +2508,8 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
           <h3><span>08</span> 責任娛樂</h3>
           <p>本遊戲為 <b>18 歲以上</b> 成人娛樂示範，含性感歌舞秀視覺與合成語音，<b>不涉及真實金錢交易</b>。所有結果由隨機數決定，請適度娛樂。理論回報率約 <b>97.3%</b>（主遊戲含三種免費模式、共舞、寶珠與印記收集，大樣本模擬校準）；額外押分約 97%，購買免遊依所選模式約 96–99%。賠付表沿用原版，符號權重與特色機率為本次改版推定校準，僅供參考。</p>
           <div class="reset-row">
-            <button type="button" class="ghost-btn" id="btnReset">重置餘額至 10,000</button>
-            <span>僅在非旋轉狀態可用；餘額與押注會一併重設。</span>
+            <button type="button" class="ghost-btn" id="btnReset">重置共用餘額至 100,000</button>
+            <span>僅在非旋轉狀態可用；所有老虎機共用餘額與本遊戲押注會一併重設。</span>
           </div>
         </section>
       </div>
@@ -2610,9 +2610,10 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
   var BETS = [10, 20, 50, 100, 200, 500, 1000, 2000];
   var LINES = 10;
   var AUTO_SPINS = 25;
-  var START_BALANCE = 10000;
+  var START_BALANCE = 100000;    // shared-wallet default, same as Thor
   var DEFAULT_BET = 2;
-  var STORAGE_KEY = 'velvetTiger.v1';
+  var STORAGE_KEY = 'velvetTiger.v1';       // this game's settings only
+  var SHARED_BALANCE_KEY = 'thorHammerH5_v1'; // Thor record = canonical wallet for every slot
 
   var SHOWCASE = [
     ['crown', 'feather', 'tiger', 'diamond', 'heart'],
@@ -2692,10 +2693,106 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
   /* ======================================================================
      Persistent state + runtime state
      ====================================================================== */
+  /* Shared wallet: every slot reads/writes the balance inside Thor's
+     localStorage record. Other Thor fields are preserved on every write;
+     this game's own record keeps only its settings (bet/sound/turbo/ante/
+     collection), never a second copy of the balance. */
+  var lastSharedBalance = null;
+  var sharedBalanceStorageBlocked = false;
+  function isValidBalance(v) { return typeof v === 'number' && isFinite(v) && v >= 0; }
+  function readSharedBalanceRecord() {
+    var raw = window.localStorage.getItem(SHARED_BALANCE_KEY);
+    if (raw == null) return {};
+    var rec;
+    try { rec = JSON.parse(raw); }
+    catch (e) {
+      if (e && e.name === 'SyntaxError') return {}; // corrupt record: re-establish below
+      throw e;
+    }
+    return (rec && typeof rec === 'object' && !Array.isArray(rec)) ? rec : {};
+  }
+  function writeSharedBalanceRecord(rec) {
+    window.localStorage.setItem(SHARED_BALANCE_KEY, JSON.stringify(rec));
+  }
+  function loadSharedBalance() {
+    try {
+      var rec = readSharedBalanceRecord();
+      if (isValidBalance(rec.balance)) {
+        lastSharedBalance = Math.floor(rec.balance);
+        return lastSharedBalance;
+      }
+      rec.balance = START_BALANCE;
+      writeSharedBalanceRecord(rec);
+      var check = readSharedBalanceRecord();
+      if (!isValidBalance(check.balance)) {
+        sharedBalanceStorageBlocked = true;
+        lastSharedBalance = START_BALANCE;
+        return START_BALANCE;
+      }
+      lastSharedBalance = Math.floor(check.balance);
+      return lastSharedBalance;
+    } catch (e) {
+      sharedBalanceStorageBlocked = true;
+      lastSharedBalance = START_BALANCE;
+      return START_BALANCE;
+    }
+  }
+  function saveSharedBalance(force) {
+    if (sharedBalanceStorageBlocked) return;
+    try {
+      var rec = readSharedBalanceRecord();
+      var desired = Math.max(0, Math.floor(state.balance));
+      if (!force && isValidBalance(rec.balance) && lastSharedBalance !== null) {
+        var stored = Math.floor(rec.balance);
+        if (stored !== lastSharedBalance) {
+          // Another slot/tab changed the wallet since our last sync:
+          // apply only this game's delta so neither change is lost.
+          desired = Math.max(0, stored + (desired - lastSharedBalance));
+        }
+      }
+      state.balance = desired;
+      rec.balance = desired;
+      writeSharedBalanceRecord(rec);
+      lastSharedBalance = desired;
+    } catch (e) { sharedBalanceStorageBlocked = true; }
+  }
+  function syncSharedBalance() {
+    if (sharedBalanceStorageBlocked) return;
+    var next;
+    try {
+      var rec = readSharedBalanceRecord();
+      if (isValidBalance(rec.balance)) {
+        next = Math.floor(rec.balance);
+      } else {
+        rec.balance = START_BALANCE;
+        writeSharedBalanceRecord(rec);
+        next = START_BALANCE;
+      }
+    } catch (e) { sharedBalanceStorageBlocked = true; return; }
+    lastSharedBalance = next;
+    if (state.balance !== next) {
+      state.balance = next;
+      if (typeof els !== 'undefined' && els && els.balance) {
+        updateMeta();
+        updateControls();
+      }
+    }
+  }
+  function subscribeSharedBalance() {
+    window.addEventListener('storage', function (e) {
+      if (!e || e.key === null || e.key === SHARED_BALANCE_KEY) syncSharedBalance();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) syncSharedBalance();
+    });
+    window.addEventListener('focus', syncSharedBalance);
+    window.addEventListener('pageshow', syncSharedBalance);
+  }
+
   function loadSaved() {
     var saved = {};
     try { saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
-    var balance = (typeof saved.balance === 'number' && isFinite(saved.balance) && saved.balance >= 0) ? Math.floor(saved.balance) : START_BALANCE;
+    var balance = loadSharedBalance();
     var betIdx = (typeof saved.betIdx === 'number' && saved.betIdx >= 0 && saved.betIdx < BETS.length) ? Math.floor(saved.betIdx) : DEFAULT_BET;
     if (BETS[betIdx] > balance && balance >= BETS[0]) {
       for (var i = BETS.length - 1; i >= 0; i--) { if (BETS[i] <= balance) { betIdx = i; break; } }
@@ -2739,10 +2836,9 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
     relayoutPending: false
   };
 
-  function saveState() {
+  function saveState(forceSharedBalance) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        balance: Math.max(0, Math.floor(state.balance)),
         betIdx: state.betIdx,
         sound: state.sound,
         turbo: state.turbo,
@@ -2751,6 +2847,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
         seen: true
       }));
     } catch (e) { /* storage can be blocked; the game still works */ }
+    saveSharedBalance(forceSharedBalance === true);
   }
 
   var currentBet = function () { return BETS[state.betIdx]; };
@@ -3374,7 +3471,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
   /* ===== WF 多人選台回報帳本 =====
      一個付費回合只回報一筆：押注含額外押分/購買特色，贏分含免遊整場與比倍淨額，
      是否進 BONUS（含紅唇印記兌換）歸零該台「未進 BONUS 轉數」。
-     免遊/比倍不另回報，避免污染轉數統計。餘額維持原 localStorage。 */
+     免遊/比倍不另回報，避免污染轉數統計。餘額讀寫索爾之槌共用錢包。 */
   var wfRound = null;
   function wfFlush() {
     if (!wfRound) return;
@@ -4877,7 +4974,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
     state.result = null;
     state.currentLine = null;
     state.lastGrid = cloneGrid(SHOWCASE);
-    saveState();
+    saveState(true);
     closeInfo();
     animateNumber(els.win, 0, 0, false);
     els.hudWin.classList.remove('is-hot');
@@ -4889,8 +4986,8 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
     syncFreeChip();
     updateControls();
     Audio.click();
-    setMessage('已補給 10,000 分，重新開始夜色', 'win');
-    toast('餘額與押注已重置');
+    setMessage('共用餘額已重置為 100,000 分，重新開始夜色', 'win');
+    toast('共用餘額與押注已重置');
   }
 
   /* ======================================================================
@@ -5019,6 +5116,8 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
      Boot
      ====================================================================== */
   function boot() {
+    subscribeSharedBalance();
+    syncSharedBalance();
     buildInfoContent();
     subscribeResize();
     bindEvents();
@@ -5236,7 +5335,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
 </style>
 <script>
 /* WF 多人選台 SDK — 內嵌於單檔遊戲，零外部引用（夜惑金虎美化版，協定與原 SDK 相同）。
-   serverUrl 指向已部署的 Cloudflare Worker；餘額維持遊戲自己的 localStorage，SDK 不碰。
+   serverUrl 指向已部署的 Cloudflare Worker；餘額由遊戲讀寫索爾之槌共用錢包，SDK 不碰。
    選台大廳：擬真機台櫃卡片（招牌燈號空綠/有人紅/保留黃＋倒數、螢幕圖騰、數據牌）、
    主題背景用本遊戲高清素材、只看空台篩選、未進 BONUS 轉數排序、暱稱、離線/返回。
    自己的保留台可點回座；暱稱跳脫防注入；斷線僅「本局已入座」自動回座（重進先選台）；
@@ -5505,7 +5604,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
       '</div>' +
       '<div id="wf-lobbyToast" role="alert"></div>' +
       '<div id="wf-grid"></div>' +
-      '<div class="wf-foot">心跳每 5 分鐘・斷線自動保留 10 分鐘（憑 token 回座）・餘額保存在本機<br>' +
+      '<div class="wf-foot">心跳每 5 分鐘・斷線自動保留 10 分鐘（憑 token 回座）・餘額與所有老虎機共用<br>' +
       '連不上伺服器時可先離線單機遊玩，之後再回選台入座</div>' +
     '</div>';
     document.body.appendChild(d); this._lobby = d;
@@ -5680,7 +5779,7 @@ kbd { padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 214, 140
 /* ===== 夜惑金虎 × WF 多人選台串接 =====
    進遊戲先選台（WF_TIGER_1～50），入座後才能旋轉/購買/自動/比倍；
    每回合結算回報該台數據（押注含購買、贏分含免遊比倍、是否進 BONUS）；
-   連不上伺服器可離線單機遊玩。餘額維持原 localStorage，不動遊戲邏輯。 */
+   連不上伺服器可離線單機遊玩。餘額讀寫索爾之槌共用錢包，不動遊戲邏輯。 */
 (function () {
   'use strict';
   var wfOffline = false, wf = null, lastRejoinTry = 0;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>風火-線上老虎機-戰神賽特</title>
+<title>風火-線上-戰神賽特</title>
 <style>
 :root{
   --gold:#f3c969; --gold2:#b9822e; --gold3:#ffe9a8;
@@ -733,31 +733,108 @@ document.getElementById("fxBgImg").src=IMG.bg;
  if(window.requestIdleCallback)requestIdleCallback(load,{timeout:2500});else setTimeout(load,1200);})();
 
 /* ============ 狀態與保存 ============ */
+/* 共用餘額：以索爾之槌存檔 thorHammerH5_v1 的 balance 為唯一基準，
+   本遊戲原存檔 seth-h5-v1 只保留押注/音效/統計等設定，餘額不再以它為準。 */
 var SAVE_KEY="seth-h5-v1";
+var SHARED_BALANCE_KEY="thorHammerH5_v1";
+var SHARED_DEFAULT_BALANCE=100000; /* 索爾之槌預設餘額 */
 var state={
-  balance:START_BALANCE, betIndex:3, sound:true, music:true, turbo:false,
+  balance:SHARED_DEFAULT_BALANCE, betIndex:3, sound:true, music:true, turbo:false,
   stats:{spins:0,totalBet:0,totalWin:0,maxWin:0,fgTriggers:0}
 };
+function isValidSharedBalance(v){ return typeof v==="number" && isFinite(v) && v>=0; }
+function readSharedSave(){
+  try{
+    var d=JSON.parse(localStorage.getItem(SHARED_BALANCE_KEY)||"null");
+    return (d && typeof d==="object" && !Array.isArray(d)) ? d : null;
+  }catch(e){ return null; }
+}
+var lastSharedBalance=null; /* 本頁最後已知/寫入的共用餘額：只寫差額，避免覆蓋其他分頁/遊戲的變動 */
+function writeSharedBalance(){
+  if(!isValidSharedBalance(state.balance)) return;
+  if(lastSharedBalance!==null && state.balance===lastSharedBalance) return;
+  try{
+    var d=readSharedSave();
+    if(!d){
+      /* 索爾存檔不存在/損壞：以索爾預設值建立完整物件，避免索爾讀到缺欄位 */
+      d={betIdx:3,turbo:false,soundOn:true,musicOn:true,
+         jpGrowth:{grand:0,major:0,minor:0,mini:0},
+         stats:{spins:0,totalBet:0,totalWin:0,biggest:0,bonusCount:0,buyCount:0,jpCount:0},
+         history:[]};
+    }
+    var merged;
+    if(lastSharedBalance===null || !isValidSharedBalance(d.balance) || d.balance===lastSharedBalance){
+      merged=state.balance;
+    }else{
+      /* 其他分頁/遊戲已改動共用餘額：只把本頁這次的差額套上去，不覆蓋對方的變動 */
+      merged=Math.max(0,d.balance+(state.balance-lastSharedBalance));
+    }
+    d.balance=merged; /* 只改 balance，保留索爾 betIdx/turbo/soundOn/musicOn/jpGrowth/stats/history 等欄位 */
+    localStorage.setItem(SHARED_BALANCE_KEY,JSON.stringify(d));
+    lastSharedBalance=merged;
+    if(state.balance!==merged){
+      state.balance=merged;
+      if(typeof updateUI==="function" && !writeSharedBalance._syncing){
+        writeSharedBalance._syncing=true;
+        try{ updateUI(); }finally{ writeSharedBalance._syncing=false; }
+      }
+    }
+  }catch(e){}
+}
+function syncSharedBalance(){
+  var d=readSharedSave();
+  if(!d || !isValidSharedBalance(d.balance)) return;
+  if(d.balance!==state.balance){
+    state.balance=d.balance;
+    lastSharedBalance=d.balance;
+    if(typeof updateUI==="function") updateUI();
+  }else{
+    lastSharedBalance=d.balance;
+  }
+}
 try{
   var saved=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
-  if(saved && typeof saved.balance==="number"){
-    state.balance=saved.balance;
+  if(saved && typeof saved==="object"){
+    /* 餘額不讀原存檔，改讀下方共用餘額；其餘設定照舊 */
     if(saved.betIndex>=0&&saved.betIndex<BETS.length) state.betIndex=saved.betIndex;
     state.sound=saved.sound!==false; state.music=saved.music!==false; state.turbo=!!saved.turbo;
-    if(saved.stats) state.stats=Object.assign(state.stats,saved.stats);
+    if(saved.stats && typeof saved.stats==="object") state.stats=Object.assign(state.stats,saved.stats);
   }
 }catch(e){}
+/* 載入共用餘額：讀索爾存檔 balance；不存在或無效則以索爾預設 100,000 建立 */
+(function(){
+  var d=readSharedSave();
+  if(d && isValidSharedBalance(d.balance)){
+    state.balance=d.balance;
+    lastSharedBalance=d.balance;
+  }else{
+    state.balance=SHARED_DEFAULT_BALANCE;
+    lastSharedBalance=null;
+    writeSharedBalance();
+  }
+})();
 var saveTimer=null;
 function save(){
+  writeSharedBalance(); /* 餘額變動即時寫回共用存檔（押注扣款/贏分/購買/補充/重置皆經 updateUI 呼叫 save） */
   if(saveTimer) return;
   saveTimer=setTimeout(function(){ saveTimer=null;
     try{ localStorage.setItem(SAVE_KEY,JSON.stringify(state)); }catch(e){}
   },250);
 }
 document.addEventListener("visibilitychange",function(){
-  if(document.hidden&&saveTimer){ clearTimeout(saveTimer); saveTimer=null;
-    try{ localStorage.setItem(SAVE_KEY,JSON.stringify(state)); }catch(e){} }
+  if(document.hidden){
+    writeSharedBalance();
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer=null;
+      try{ localStorage.setItem(SAVE_KEY,JSON.stringify(state)); }catch(e){} }
+  }else{
+    syncSharedBalance(); /* 回前景同步最新共用餘額 */
+  }
 });
+window.addEventListener("storage",function(e){
+  if(!e || e.key===SHARED_BALANCE_KEY || e.key===null) syncSharedBalance(); /* 跨分頁同步 */
+});
+window.addEventListener("focus",syncSharedBalance);
+window.addEventListener("pageshow",syncSharedBalance);
 var spinning=false, autoRemaining=0, autoRunning=false, autoStopRequested=false;
 var fg={active:false,remaining:0,granted:0,totalWin:0,globalMult:0,bet:0};
 var board=[]; /* board[col][row] = cell */

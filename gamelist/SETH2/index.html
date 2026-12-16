@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>風火-線上老虎機-戰神賽特2 覺醒之力</title>
+<title>風火-線上-戰神賽特2 覺醒之力</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -1393,6 +1393,46 @@ var $=function(id){return document.getElementById(id);};
 var rng=Math.random;
 var BETS=[20,40,60,100,200,400,600,1000,2000,5000];
 var SAVE_KEY='seth2-awakening-save-v1';
+/* 共用餘額：所有老虎機統一以索爾之槌存檔 thorHammerH5_v1 的 balance 為基準，
+   讀寫都走該 key；寫入時保留索爾之槌其他欄位（betIdx/turbo/stats/history 等）不覆蓋刪除。 */
+var SHARED_BALANCE_KEY='thorHammerH5_v1';
+var sharedKnown=null; /* 已知共用 key 裡的餘額，用來計算其他遊戲/分頁造成的差額 */
+function readSharedBalance(){
+  try{
+    var d=JSON.parse(localStorage.getItem(SHARED_BALANCE_KEY)||'null');
+    if(d&&typeof d.balance==='number'&&isFinite(d.balance))return d.balance;
+  }catch(e){}
+  return null;
+}
+function writeSharedBalance(){
+  try{
+    var d=null;
+    try{ d=JSON.parse(localStorage.getItem(SHARED_BALANCE_KEY)||'null'); }catch(e){}
+    if(!d||typeof d!=='object'||Array.isArray(d))d={};
+    if(sharedKnown!==null&&typeof d.balance==='number'&&isFinite(d.balance)&&d.balance!==sharedKnown){
+      G.balance+=d.balance-sharedKnown; /* 其他遊戲/分頁的變動先併入，避免覆蓋掉 */
+    }
+    d.balance=G.balance;
+    localStorage.setItem(SHARED_BALANCE_KEY,JSON.stringify(d));
+    sharedKnown=G.balance;
+  }catch(e){}
+}
+function syncSharedBalance(){
+  /* 其他分頁/遊戲改了共用餘額時，把差額併入本局餘額（旋轉中也安全，結算會疊加在其上） */
+  var v=readSharedBalance();
+  if(v===null)return;
+  if(sharedKnown===null){
+    sharedKnown=v;
+    if(!G.busy){ G.balance=v; updateHUD(); }
+    return;
+  }
+  var delta=v-sharedKnown;
+  if(delta!==0){
+    sharedKnown=v;
+    G.balance+=delta;
+    if(!G.busy)updateHUD();
+  }
+}
 var SIM_RESULT={spins:'300,000',rtp:'92.1%',hit:'26.4%',trig:'1 / 888',awake:'1 / 2,586',
                 buyFree:'97.0%',buyAwake:'90.2%',buyImmortal:'91.3%'};
 var G={
@@ -1414,20 +1454,25 @@ function save(){
     balance:G.balance,betIdx:G.betIdx,turbo:G.turbo,jp:G.jp,stats:G.stats,history:G.history.slice(0,30),
     musicOn:AudioEngine.musicOn,sfxOn:AudioEngine.sfxOn
   })); }catch(e){}
+  writeSharedBalance(); /* 餘額每次變動即時寫回共用 key（索爾之槌存檔） */
 }
 function load(){
   try{
     var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-    if(!s)return;
-    if(typeof s.balance==='number')G.balance=s.balance;
-    if(typeof s.betIdx==='number')G.betIdx=Math.max(0,Math.min(BETS.length-1,s.betIdx));
-    G.turbo=!!s.turbo;
-    if(s.jp)G.jp=s.jp;
-    if(s.stats)G.stats=s.stats;
-    if(s.history)G.history=s.history;
-    AudioEngine.musicOn=s.musicOn!==false;
-    AudioEngine.sfxOn=s.sfxOn!==false;
+    if(s){
+      if(typeof s.betIdx==='number')G.betIdx=Math.max(0,Math.min(BETS.length-1,s.betIdx));
+      G.turbo=!!s.turbo;
+      if(s.jp)G.jp=s.jp;
+      if(s.stats)G.stats=s.stats;
+      if(s.history)G.history=s.history;
+      AudioEngine.musicOn=s.musicOn!==false;
+      AudioEngine.sfxOn=s.sfxOn!==false;
+    }
   }catch(e){}
+  /* 餘額不再以原 key 為準，統一讀索爾之槌共用存檔；不存在/無效則以 100000 建立 */
+  var shared=readSharedBalance();
+  if(shared!==null){ G.balance=shared; sharedKnown=shared; }
+  else{ G.balance=100000; writeSharedBalance(); }
 }
 function speedFactor(){ return G.skip?0.18:(G.turbo?0.45:1); }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r,Math.max(16,ms*speedFactor())); }); }
@@ -2356,6 +2401,14 @@ function fitBoard(){
 function init(){
   document.body.insertAdjacentHTML('afterbegin',SVG_DEFS);
   load();
+  /* 共用餘額同步：其他分頁/遊戲改動、或本頁回到前景時即時跟上 */
+  window.addEventListener('storage',function(e){
+    if(e.key===SHARED_BALANCE_KEY||e.key===null)syncSharedBalance();
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible')syncSharedBalance();
+  });
+  window.addEventListener('focus',syncSharedBalance);
   document.documentElement.style.setProperty('--bgimg','url('+ASSETS.bg+')');
   requestAnimationFrame(function(){ $('bgLayer').classList.add('on'); });
   FX.init();

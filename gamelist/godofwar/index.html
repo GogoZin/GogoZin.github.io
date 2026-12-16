@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>風火-線上老虎機-諸神之戰</title>
+<title>風火-線上-諸神之戰</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -377,6 +377,26 @@ const SYM_NAME={thor:'雷神索爾',seth:'戰神賽特',hammer:'雷神之鎚',an
 const S={mode:'thor',balance:100000,betIdx:0,extra:0,busy:false,spinning:false,auto:0,autoLeft:0,turbo:false,
  sound:true,inFS:false,fsState:null,fsBet:20,skip:false,started:false,
  stats:{spins:0,wagered:0,returned:0,fs:0,maxWinX:0}};
+/* ===== 共用餘額：統一以索爾之槌 localStorage（thorHammerH5_v1 的 balance）為基準 =====
+   載入讀該 balance（不存在以 100,000 建立，含索爾預設欄位）；餘額每次變動即時寫回，
+   寫回時重讀原 JSON、只改 balance，保留索爾之槌其他欄位（betIdx／stats／history 等）。
+   其他分頁／其他老虎機改動時，靠 storage 事件與回前景（visibility／focus／pageshow）同步。 */
+const SHARED_BAL_KEY='thorHammerH5_v1';
+function sharedBalRead(){try{const raw=localStorage.getItem(SHARED_BAL_KEY);if(raw==null)return null;
+ const d=JSON.parse(raw);if(!d||typeof d!=='object'||Array.isArray(d))return null;
+ const n=(typeof d.balance==='number'||(typeof d.balance==='string'&&d.balance.trim()!==''))?Number(d.balance):NaN;
+ return Number.isFinite(n)?n:null;}catch(e){return null;}}
+function sharedBalSave(){try{let d=null;try{d=JSON.parse(localStorage.getItem(SHARED_BAL_KEY)||'null');}catch(e){}
+ if(!d||typeof d!=='object'||Array.isArray(d))d={balance:100000,betIdx:3,turbo:false,soundOn:true,musicOn:true,
+  jpGrowth:{grand:0,major:0,minor:0,mini:0},
+  stats:{spins:0,totalBet:0,totalWin:0,biggest:0,bonusCount:0,buyCount:0,jpCount:0},history:[]};
+ d.balance=S.balance;localStorage.setItem(SHARED_BAL_KEY,JSON.stringify(d));}catch(e){}}
+function sharedBalSync(){const v=sharedBalRead();if(v!=null&&v!==S.balance){S.balance=v;hud();}}
+(function(){const v=sharedBalRead();if(v!=null)S.balance=v;else sharedBalSave();})();
+window.addEventListener('storage',e=>{if(e.key===SHARED_BAL_KEY||e.key===null)sharedBalSync();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sharedBalSync();});
+window.addEventListener('focus',sharedBalSync);
+window.addEventListener('pageshow',sharedBalSync);
 const bet=()=>BET_LEVELS[S.betIdx];
 const extraCostX=()=>GODS.CFG[S.mode].extraCost[S.extra];
 const spinCost=()=>Math.round(bet()*extraCostX());
@@ -619,7 +639,7 @@ async function runFreeSpins(preset,betAmt){
    AU.sfx('gold');await sleep(S.skip?40:420);}
   await presentResult(step.res,betAmt,{inFS:true,keepGold:true});
   const credited=step.creditedX*betAmt; // 達 51,000 倍上限時只入帳至上限
-  totalWin+=credited;S.balance+=credited;S.stats.returned+=credited;
+  totalWin+=credited;S.balance+=credited;sharedBalSave();S.stats.returned+=credited;
   await countWin(totalWin-credited,totalWin,S.turbo?200:480);hud();fsHud();
   if(step.goldCells.length){msg('收集金框符號 +'+step.goldCells.length+'（累計 '+st.collected+'）');
    const bp=stagePoint($('boardWrap'));burst(bp.x,bp.y-bp.h/2,20,['#ffe27a','#b8ffd0','#fff'],200,3.6,260);
@@ -635,11 +655,12 @@ async function runFreeSpins(preset,betAmt){
 /* ---------- base spin ---------- */
 async function doSpin(){
  if(S.busy)return;
+ sharedBalSync();
  if(window.__wfCanPlay&&!window.__wfCanPlay()){S.autoLeft=0;hud();if(window.__wfGate)window.__wfGate();return;}
  const cost=spinCost();
  if(S.balance<cost){msg('餘額不足！點餘額欄可補充 100,000 分。');S.autoLeft=0;hud();return;}
  S.busy=true;S.skip=false;lockUI(true);
- S.balance-=cost;S.stats.spins++;S.stats.wagered+=cost;setWin(0);hud();
+ S.balance-=cost;sharedBalSave();S.stats.spins++;S.stats.wagered+=cost;setWin(0);hud();
  clearMarks();clearWildCols(false);
  const opt={ante:S.extra===1,guarantee:S.extra>=2?S.extra-1:0};
  const res=GODS.resolveSpin(rng,S.mode,opt);
@@ -649,7 +670,7 @@ async function doSpin(){
  let totalWin=await presentResult(res,bet(),{});
  const capAmt=GODS.MAXWIN*bet(); // 主遊戲贏分同樣套 51,000 倍上限
  const baseCapped=Math.min(totalWin,capAmt);
- S.balance+=baseCapped;S.stats.returned+=baseCapped;
+ S.balance+=baseCapped;sharedBalSave();S.stats.returned+=baseCapped;
  await countWin(0,baseCapped,S.turbo?180:460);hud();
  let roundWin=baseCapped;
  if(totalWin>=capAmt){msg('達到最高贏分 51,000 倍上限，立即結算！');}
@@ -672,12 +693,13 @@ async function doSpin(){
 }
 async function buyFeature(superBuy){
  if(S.busy)return;
+ sharedBalSync();
  if(window.__wfCanPlay&&!window.__wfCanPlay()){closeModal('buyModal');if(window.__wfGate)window.__wfGate();return;}
  const cfg=GODS.CFG[S.mode];
  const priceX=superBuy?cfg.buySuper:cfg.buyNormal;const cost=priceX*bet();
  if(S.balance<cost){msg('餘額不足購買特色（需要 '+fmt(cost)+'）。點餘額欄補充。');return;}
  closeModal('buyModal');S.busy=true;S.skip=false;lockUI(true);
- S.balance-=cost;S.stats.wagered+=cost;setWin(0);clearMarks();clearWildCols(false);hud();
+ S.balance-=cost;sharedBalSave();S.stats.wagered+=cost;setWin(0);clearMarks();clearWildCols(false);hud();
  let preset={};
  if(superBuy&&S.mode==='seth')preset={stages:1};
  if(superBuy&&S.mode==='thor')preset={stages:1+Math.floor(Math.random()*5)};
@@ -732,7 +754,7 @@ function buildRules(){const rows=[...GODS.SYMS].reverse().map(sym=>{
  '<div class="closeRow"><button id="refillBtn">補充 100,000 分</button><button data-close="rulesModal">關閉</button></div>';
  $('statsLine').textContent='旋轉 '+S.stats.spins+' 次・總押注 '+fmt(S.stats.wagered)+'・總贏分 '+fmt(S.stats.returned)+
   '・免費旋轉 '+S.stats.fs+' 次・最高單局 '+S.stats.maxWinX.toFixed(1)+' 倍';
- $('refillBtn').addEventListener('click',()=>{S.balance+=100000;AU.sfx('coin');hud();msg('已補充 100,000 分，餘額 '+fmt(S.balance));});
+ $('refillBtn').addEventListener('click',()=>{sharedBalSync();S.balance+=100000;sharedBalSave();AU.sfx('coin');hud();msg('已補充 100,000 分，餘額 '+fmt(S.balance));});
  document.querySelectorAll('#rulesPanel [data-close]').forEach(b=>b.addEventListener('click',()=>closeModal('rulesModal')));}
 /* ---------- events ---------- */
 function pickMode(mode){S.mode=mode;AU.init();AU.resume();S.started=true;
@@ -763,7 +785,7 @@ $('soundBtn').addEventListener('click',()=>{S.sound=!S.sound;AU.init();AU.setOn(
  if(S.sound)AU.sfx('click');});
 $('rulesBtn').addEventListener('click',()=>{buildRules();openModal('rulesModal');AU.sfx('click');});
 document.querySelector('#meters .meter').addEventListener('click',()=>{
- if(S.balance<spinCost()){S.balance+=100000;AU.sfx('coin');hud();msg('已補充 100,000 分');}});
+ sharedBalSync();if(S.balance<spinCost()){S.balance+=100000;sharedBalSave();AU.sfx('coin');hud();msg('已補充 100,000 分');}});
 document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();
  if($('modeSel').classList.contains('show'))return;$('spinBtn').click();}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
