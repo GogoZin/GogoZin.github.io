@@ -495,9 +495,12 @@ const ASSETS={"A": "data:image/webp;base64,UklGRshAAABXRUJQVlA4ILxAAABwvQCdASogA
 /* ===== 阿拉丁 引擎核心（純邏輯，模擬與遊戲共用同一份） =====
    5x3、20 線嚴格左起；每轉盤面有小格/大格變化（部分格合併成
    2x1/1x2/2x2/3x2 等大格，其餘小格），大格符號以其覆蓋的欄列參與連線；
-   精靈 WILD 百搭（參與連線該線 ×2）；飛毯 SCATTER 任意 3+ 進 FREE GAME
-   （免遊大格更頻繁、更大，至 3x3）；飛毯/神燈以圖示個數計，大格算 1 個；
-   神燈 任意 4+ 進 BONUS 神燈輪盤（指中圖示給對應彩金，神燈格再轉一次）。
+   精靈 WILD 百搭（參與連線該線 ×2）；飛毯/神燈數量依放大後佔據的
+   小格數計算（3x2=6 格、2x2=4 格、小格=1 格），不是圖示個數。
+   飛毯 SCATTER 總格數 3+ 進 FREE GAME，但只要有飛毯位在第一直列
+   （最左欄，大格覆蓋第一欄亦算），全盤 2 格即可連線、比照 3 格觸發
+   FREE GAME；第一欄無飛毯時維持 3 格以上（免遊大格更頻繁、更大，至 3x3）。
+   神燈總格數 4+ 進 BONUS 神燈輪盤（指中圖示給對應彩金，神燈格再轉一次）。
    官方未公開賠付表/權重，以下為推定並於玩法頁揭露。 */
 var ALADDIN_ENGINE = (function () {
   'use strict';
@@ -516,8 +519,8 @@ var ALADDIN_ENGINE = (function () {
     Q:{name:'Q', pay:[0,0,4,12,40], w:13},
     J:{name:'J', pay:[0,0,4,10,30],  w:14},
     genie: {name:'精靈 WILD', pay:[0,0,100,500,2000], w:3},
-    carpet:{name:'飛毯 SCATTER', pay:[0,0,0,0,0], w:3.6},
-    lamp:  {name:'神燈 BONUS',   pay:[0,0,0,0,0], w:4.5}
+    carpet:{name:'飛毯 SCATTER', pay:[0,0,0,0,0], w:1.42},
+    lamp:  {name:'神燈 BONUS',   pay:[0,0,0,0,0], w:1.84}
   };
   var PAY_KEYS = ['aladdin','princess','monkey','parrot','tiger','gem','coins','palace','moon','A','K','Q','J'];
   var LINES = [
@@ -526,27 +529,32 @@ var ALADDIN_ENGINE = (function () {
     [1,2,1,2,1],[0,1,1,1,0],[2,1,1,1,2],[0,1,0,1,0],[2,1,2,1,2],
     [1,1,0,1,1],[1,1,2,1,1],[0,2,0,2,0],[2,0,2,0,2],[1,0,2,0,1]
   ];
-  var SCATTER_PAY = {3:3, 4:15, 5:75};       /* ×總押注（5 個以上以 5 計） */
-  var FG_SPINS = {3:8, 4:12, 5:20};          /* 飛毯 3/4/5+ 場數 */
+  var SCATTER_PAY = {3:3, 4:15, 5:75};       /* ×總押注（飛毯總格數 5 格以上以 5 格計） */
+  var FG_SPINS = {3:8, 4:12, 5:20};          /* 飛毯總格數 3/4/5+ 格場數（第一欄有飛毯時 2 格比照 3 格） */
   /* 神燈輪盤：圖示彩金 ×總押注；lamp 格 = 再轉一次（轉不完） */
   var WHEEL = [
-    {sym:'J', mult:5, w:14}, {sym:'Q', mult:8, w:13}, {sym:'K', mult:10, w:12},
-    {sym:'A', mult:15, w:11}, {sym:'moon', mult:20, w:10}, {sym:'palace', mult:25, w:9},
-    {sym:'coins', mult:30, w:8}, {sym:'gem', mult:40, w:7}, {sym:'tiger', mult:60, w:6},
-    {sym:'parrot', mult:80, w:5}, {sym:'monkey', mult:120, w:4},
-    {sym:'princess', mult:200, w:2.5}, {sym:'aladdin', mult:500, w:1},
-    {sym:'genie', mult:1000, w:0.4}, {sym:'lamp', mult:0, w:5}
+    {sym:'J', mult:3, w:14}, {sym:'Q', mult:4, w:13}, {sym:'K', mult:5, w:12},
+    {sym:'A', mult:6, w:11}, {sym:'moon', mult:8, w:10}, {sym:'palace', mult:10, w:9},
+    {sym:'coins', mult:12, w:8}, {sym:'gem', mult:15, w:7}, {sym:'tiger', mult:20, w:6},
+    {sym:'parrot', mult:25, w:5}, {sym:'monkey', mult:35, w:4},
+    {sym:'princess', mult:60, w:2.5}, {sym:'aladdin', mult:150, w:1},
+    {sym:'genie', mult:300, w:0.4}, {sym:'lamp', mult:0, w:5}
   ];
   /* 大小格版面：主遊戲每轉 1~3 個合併大格（多為 2x1/1x2，含 2x2/3x2）；
-     免遊 2~4 個且更大（2x2/3x2/2x3/3x3）。大格符號高賠付權重略降以平衡
-     合併帶來的連線相關性；模擬 RTP 約 96.7%（150 萬轉）。 */
-  var LAYOUT_MAIN = { extra:[0.6, 0.25],
+     免遊 2~3 個且更大（2x2/3x2/2x3/3x3）。大格符號高賠付權重略降以平衡
+     合併帶來的連線相關性。RTP 校準（2026-12-17，格數計數規則不變）：
+     下調飛毯/神燈權重（大格飛毯/神燈權重再降，避免單一 2x2 直接觸發
+     過頻）、微調大格機率、輪盤期望由約 39.3x 降至約 13.6x（含再轉）。
+     多組全新種子大樣本模擬（主/免遊各 200 萬轉）：總 RTP 約 98.3%，
+     主遊戲 FREE GAME 約 1/149、神燈 BONUS 約 1/600；免遊每場再送
+     期望約 0.094 場（<1，不會無限延長），免遊中神燈 BONUS 約 1/234。 */
+  var LAYOUT_MAIN = { extra:[0.45, 0.18],
     sizes:[[2,1,3.3],[1,2,3.3],[2,2,2.0],[3,1,0.6],[1,3,0.6],[3,2,0.45]] };
-  var LAYOUT_FG = { base:2, extra:[0.6, 0.3],
-    sizes:[[2,2,3],[3,2,1.6],[2,3,1.6],[3,3,0.8],[2,1,1.2],[1,2,1.2],[3,1,0.6],[1,3,0.6]] };
+  var LAYOUT_FG = { base:2, extra:[0.15, 0],
+    sizes:[[2,2,2.4],[3,2,1.1],[2,3,1.1],[3,3,0.45],[2,1,1.5],[1,2,1.5],[3,1,0.6],[1,3,0.6]] };
   var BIG_SCALE = { aladdin:0.55, princess:0.65, monkey:0.75, parrot:0.85,
-    tiger:0.9, genie:0.55, carpet:1.2, lamp:1.15 };
-  var SMALL_SCALE = { carpet:1.2, lamp:1.15 };
+    tiger:0.9, genie:0.55, carpet:0.297, lamp:0.248 };
+  var SMALL_SCALE = { carpet:1, lamp:1 };
   function makeBag(scale) {
     var bag = [], total = 0;
     Object.keys(SYMS).forEach(function (k) {
@@ -635,21 +643,29 @@ var ALADDIN_ENGINE = (function () {
           amount: amount, cells: cells, wildX2: best.wildUsed });
       }
     }
-    var scatter = 0, lamp = 0;
-    if (blocks) { /* 飛毯/神燈以圖示個數計，大格算 1 個 */
+    var scatter = 0, lamp = 0, carpetFirst = false;
+    if (blocks) { /* 飛毯/神燈依放大後佔據的小格數計（w*h：3x2=6 格、2x2=4 格、小格=1 格），
+       不是圖示個數；大格覆蓋第一欄（col=0）算位在第一直列 */
       blocks.forEach(function (b) {
-        if (b.sym === 'carpet') scatter++;
-        else if (b.sym === 'lamp') lamp++;
+        var cells = b.w * b.h;
+        if (b.sym === 'carpet') { scatter += cells; if (b.col === 0) carpetFirst = true; }
+        else if (b.sym === 'lamp') lamp += cells;
       });
-    } else {
+    } else { /* 無 blocks 時 grid 已逐格展開，逐格計數結果相同 */
       for (c = 0; c < 5; c++) for (var r = 0; r < 3; r++) {
-        if (grid[c][r] === 'carpet') scatter++;
+        if (grid[c][r] === 'carpet') { scatter++; if (c === 0) carpetFirst = true; }
         else if (grid[c][r] === 'lamp') lamp++;
       }
     }
-    var scatterWin = scatter >= 3 ? SCATTER_PAY[Math.min(scatter, 5)] * betTotal : 0;
+    /* 魔毯連線（scatter 為總格數）：3 格以上任意位置觸發，場次/散佈獎階梯
+       依總格數（3/4/5+ 格）；第一直列有魔毯時，全盤 2 格即可連線，
+       比照 3 格給散佈獎與 FREE GAME 場數。第一欄無魔毯時 2 格不觸發。 */
+    var fgTier = scatter >= 3 ? Math.min(scatter, 5)
+      : (scatter === 2 && carpetFirst ? 3 : 0);
+    var scatterWin = fgTier ? SCATTER_PAY[fgTier] * betTotal : 0;
     return { lineWin: lineWin, wins: wins, scatter: scatter, lamp: lamp,
-      scatterWin: scatterWin, fgSpins: scatter >= 3 ? FG_SPINS[Math.min(scatter, 5)] : 0,
+      carpetFirst: carpetFirst, scatterWin: scatterWin,
+      fgSpins: fgTier ? FG_SPINS[fgTier] : 0,
       bonus: lamp >= 4 };
   }
   function spinWheel(rng) {
@@ -863,8 +879,9 @@ function setBusyUI(){$("spinBtn").disabled=busy&&autoLeft<=0;
   $("autoBtn").disabled=busy&&autoLeft<=0;
   $("autoBtn").textContent=autoLeft>0?("自動 "+autoLeft):"自動";
   $("autoBtn").classList.toggle("on",autoLeft>0)}
-function litFeat(id){document.querySelectorAll("[data-feat]").forEach(el=>
-  el.classList.toggle("lit",el.dataset.feat===id))}
+function litFeat(id){const ids=Array.isArray(id)?id:[id];
+  document.querySelectorAll("[data-feat]").forEach(el=>
+  el.classList.toggle("lit",ids.indexOf(el.dataset.feat)>=0))}
 </script>
 <script>
 "use strict";
@@ -908,7 +925,7 @@ function positionWheelLabels(){const w=$("wheel"),size=w.clientWidth;if(!size)re
 function runWheel(betTotal){return new Promise(resolve=>{
   buildWheel();$("wheelOverlay").classList.add("on");positionWheelLabels();
   let total=0,spinsLeft=1;const btn=$("wheelSpinBtn");
-  $("wheelInfo").textContent="4 個神燈召喚輪盤！指標指中的圖示獲得對應彩金";
+  $("wheelInfo").textContent="神燈佔 4 格以上召喚輪盤！指標指中的圖示獲得對應彩金";
   say("神燈輪盤轉不完，主人請轉動！");
   const doSpin=()=>{btn.disabled=true;AudioSys.sfx("spin");
     const idx=E.spinWheel(rng),n=E.WHEEL.length,seg=360/n;
@@ -948,12 +965,14 @@ async function playSpin(inFG,betTotal){
   if(celebrateBlocks(blocks,inFG))await wait(520*speed());
   else await wait(300*speed());
   const r=E.evaluate(grid,betTotal,blocks);
+  /* 高亮只亮實際觸發的符號：飛毯達格數才亮飛毯、神燈達 4 格才亮神燈，
+     未觸發的另一符號不跟著亮（大格以覆蓋的每一小格計入高亮範圍） */
   const specialCells=[];
-  blocks.forEach(b=>{if(b.sym==="carpet"||b.sym==="lamp")
+  blocks.forEach(b=>{
+    if(!((b.sym==="carpet"&&r.fgSpins>0)||(b.sym==="lamp"&&r.bonus)))return;
     for(let c=b.col;c<b.col+b.w;c++)for(let row=b.row;row<b.row+b.h;row++)
       specialCells.push([c,row])});
-  if(r.wins.length||specialCells.length)markCells(r.wins,
-    (r.scatter>=3||r.lamp>=4)?specialCells:[]);
+  if(r.wins.length||specialCells.length)markCells(r.wins,specialCells);
   let win=r.lineWin+r.scatterWin;
   if(r.wins.length){AudioSys.sfx("win");
     const top=r.wins.reduce((a,w)=>w.amount>a.amount?w:a,r.wins[0]);
@@ -962,10 +981,15 @@ async function playSpin(inFG,betTotal){
     const rect=board.getBoundingClientRect();
     FX.burst(rect.left+rect.width/2,rect.top+rect.height/2,36);
   }else if(!inFG)setMsg("未中獎，再試一次，主人");
-  if(r.scatter>=3){AudioSys.sfx("scatter");litFeat("carpet");
-    setMsg("飛毯 "+r.scatter+" 個！FREE GAME "+r.fgSpins+" 場，散佈獎 "+fmt(r.scatterWin))}
-  if(r.lamp>=4){AudioSys.sfx("lamp");litFeat("lamp");
-    setMsg("神燈 "+r.lamp+" 個！進入神燈輪盤 BONUS")}
+  /* 訊息依佔據格數顯示；雙觸發合併顯示不互相覆蓋；免遊中飛毯為「再送加局」 */
+  const specialMsgs=[],litIds=[];
+  if(r.fgSpins>0){AudioSys.sfx("scatter");litIds.push("carpet");
+    specialMsgs.push("飛毯 "+r.scatter+" 格！"+(inFG?"再送 FREE GAME +":"FREE GAME ")+
+      r.fgSpins+" 場，散佈獎 "+fmt(r.scatterWin))}
+  if(r.bonus){AudioSys.sfx("lamp");litIds.push("lamp");
+    specialMsgs.push("神燈 "+r.lamp+" 格！進入神燈輪盤 BONUS")}
+  if(litIds.length)litFeat(litIds);
+  if(specialMsgs.length)setMsg(specialMsgs.join("＋"))
   return {r,win,blocks};
 }
 
@@ -1003,11 +1027,11 @@ async function spinOnce(){
         setMsg("FREE GAME 進行中…");
         const fr=await playSpin(true,betTotal);
         let fw=fr.win;
-        if(fr.r.bonus){S.stats.bonus++;const w=await runWheel(betTotal);fw+=w}
+        if(fr.r.bonus){bonusHit=true;S.stats.bonus++;const w=await runWheel(betTotal);fw+=w}
         fgTotalWin+=fw;totalWin+=fw;
         $("fgWin").textContent=fmt(fgTotalWin);
         if(fw>0)await countUpWin(totalWin,Math.min(1000,320+fw/betTotal*20)*speed());
-        if(fr.r.fgSpins>0){fgLeft+=fr.r.fgSpins;$("fgLeft").textContent=fgLeft;
+        if(fr.r.fgSpins>0){bonusHit=true;S.stats.fg++;fgLeft+=fr.r.fgSpins;$("fgLeft").textContent=fgLeft;
           await showBanner("carpet","再送 FREE GAME","","+"+fr.r.fgSpins+" 場",1300*speed()+500)}
         await wait(420*speed());
       }
@@ -1082,10 +1106,10 @@ function openHelp(){
   "<p class='helpText'><b>大小格盤面</b>：每轉盤面格子大小都會變化，部分格子合併成 <b>2×1 / 1×2 / 2×2 / 3×2</b> 等大格、其餘為小格；大格圖示以其<b>覆蓋的每一欄列</b>參與連線判定。FREE GAME 大格更頻繁、更大（至 <b>3×3</b>）。</p>"+
   "<div class='payGrid'>"+payItems+"</div>"+
   "<p class='helpText'><b>精靈 WILD</b>：百搭替代所有圖示（飛毯、神燈除外）；參與連線時該線賠付 <b>×2</b>。精靈也可能以大格圖示降臨盤面，覆蓋範圍皆為百搭。</p>"+
-  "<p class='helpText'><b>飛毯 SCATTER</b>：任意位置 3 / 4 / 5+ 個（大格飛毯算 1 個），進入 <b>FREE GAME 8 / 12 / 20 場</b>並獲得總押注 ×3 / ×15 / ×75。免遊大格更頻繁、更大，免遊中再出現飛毯可再送場數。</p>"+
-  "<p class='helpText'><b>神燈 BONUS</b>：任意位置 <b>4 個以上</b>神燈（大格神燈算 1 個）進入<b>神燈輪盤</b>，指標指中的圖示獲得對應彩金（總押注倍數）；指中神燈格<b>再轉一次</b>，輪盤轉不完。輪盤彩金："+wheelRows+"。</p>"+
+  "<p class='helpText'><b>飛毯 SCATTER</b>：數量依放大後<b>佔據的小格數</b>計算（2×2 大格飛毯算 4 格、小格算 1 格），不是圖示個數。任意位置總格數 3 / 4 / 5+ 格，進入 <b>FREE GAME 8 / 12 / 20 場</b>並獲得總押注 ×3 / ×15 / ×75。<b>只要有飛毯位在第一直列（最左欄），全盤 2 格飛毯即可連線</b>，比照 3 格進入 FREE GAME 8 場並獲得總押注 ×3；大格飛毯覆蓋第一欄也算位在第一直列。第一欄沒有飛毯時，2 格不觸發、維持 3 格以上。<b>FREE GAME 中同規則再觸發加局</b>：免遊大格更頻繁、更大，飛毯總格數 3 / 4 / 5+ 格再送 <b>+8 / +12 / +20 場</b>（2×2 大格飛毯＝4 格再送 +12 場），第一直列有飛毯時 2 格（例：第一欄 1×2 大格飛毯）即再送 +8 場，散佈獎同主遊戲階梯。</p>"+
+  "<p class='helpText'><b>神燈 BONUS</b>：數量同樣依<b>佔據的小格數</b>計算（3×2 大格神燈算 6 格、2×2 算 4 格、小格算 1 格），任意位置神燈總格數 <b>4 格以上</b>進入<b>神燈輪盤</b>（<b>FREE GAME 中同樣適用</b>，例：免遊 2×2 大格神燈＝4 格即進輪盤），指標指中的圖示獲得對應彩金（總押注倍數）；指中神燈格<b>再轉一次</b>，輪盤轉不完。輪盤彩金："+wheelRows+"。</p>"+
   "<p class='helpText'><b>共用餘額</b>：與其他老虎機共用同一餘額（索爾之槌基準），在本款贏得或花費的點數會同步到其他機台。<b>選台</b>：WF_ALADDIN_1～50，每台數據獨立，可換台、保留 10 分鐘；連不上伺服器可離線單機遊玩。</p>"+
-  "<p class='helpText'>星城官網未公開本款賠付表與出現權重，以上數值為依官網特色文案推定之設計，模擬回報率約 <b>96.7%</b>；若與原機不同，提供數字即可校正。</p>"+
+  "<p class='helpText'>星城官網未公開本款賠付表與出現權重，以上數值為依官網特色文案推定之設計。飛毯/神燈依佔據格數計、且魔毯第一直列 2 格連線規則下，權重已校準：FREE GAME 約每 149 轉觸發一次、神燈輪盤約每 600 轉一次，免遊每場平均再送約 0.09 場，整體模擬回報率（RTP）約 <b>98%</b>；若與原機不同，提供數字即可校正。</p>"+
   "<div class='closeRow'><button class='bigBtn ghost' onclick='closeModal()'>關閉</button></div>")}
 function openAuto(){openModal("<h2>自動旋轉</h2><div class='menuGrid'>"+
   [10,25,50,100].map(n=>"<button data-a='"+n+"'>"+n+" 次</button>").join("")+
