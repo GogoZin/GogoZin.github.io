@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>風火網路技術-諸神之戰</title>
+<title>風火-線上老虎機-諸神之戰</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -635,6 +635,7 @@ async function runFreeSpins(preset,betAmt){
 /* ---------- base spin ---------- */
 async function doSpin(){
  if(S.busy)return;
+ if(window.__wfCanPlay&&!window.__wfCanPlay()){S.autoLeft=0;hud();if(window.__wfGate)window.__wfGate();return;}
  const cost=spinCost();
  if(S.balance<cost){msg('餘額不足！點餘額欄可補充 100,000 分。');S.autoLeft=0;hud();return;}
  S.busy=true;S.skip=false;lockUI(true);
@@ -663,13 +664,16 @@ async function doSpin(){
  if(winX>S.stats.maxWinX)S.stats.maxWinX=winX;
  if(roundWin>0)await bigWin(roundWin,bet());
  if(roundWin===0&&!res.scatter)msg('未中獎，再接再厲！');
+ if(window.__wfReport)window.__wfReport({bet:cost,win:roundWin,bonus:!!res.scatter});
  S.busy=false;lockUI(false);hud();
  if(S.autoLeft>0){S.autoLeft--;hud();
   if(S.autoLeft>0||S.auto===Infinity){if(S.auto===Infinity)S.autoLeft=Infinity;
    setTimeout(()=>{if(!S.busy&&S.autoLeft>0)doSpin();},S.turbo?160:420);}}
 }
 async function buyFeature(superBuy){
- if(S.busy)return;const cfg=GODS.CFG[S.mode];
+ if(S.busy)return;
+ if(window.__wfCanPlay&&!window.__wfCanPlay()){closeModal('buyModal');if(window.__wfGate)window.__wfGate();return;}
+ const cfg=GODS.CFG[S.mode];
  const priceX=superBuy?cfg.buySuper:cfg.buyNormal;const cost=priceX*bet();
  if(S.balance<cost){msg('餘額不足購買特色（需要 '+fmt(cost)+'）。點餘額欄補充。');return;}
  closeModal('buyModal');S.busy=true;S.skip=false;lockUI(true);
@@ -685,6 +689,7 @@ async function buyFeature(superBuy){
  setWin(fsWin);hud();
  const winX=fsWin/bet();if(winX>S.stats.maxWinX)S.stats.maxWinX=winX;
  if(fsWin>0)await bigWin(fsWin,bet());
+ if(window.__wfReport)window.__wfReport({bet:cost,win:fsWin,bonus:true});
  S.busy=false;lockUI(false);hud();
 }
 /* ---------- modals ---------- */
@@ -772,6 +777,695 @@ sizeFx();hud();
 /* test hooks (harmless) */
 window.__GODS_TEST__={S,GODS,doSpin,buyFeature,runFreeSpins,pickMode};
 
+</script>
+<style>
+/* ===== WF 多人選台（諸神之戰整合・美化版） =====
+   擬真機台卡片：招牌燈號＋螢幕符號＋數據面板；主題背景與雙神立繪取自本遊戲高清素材。
+   效能：無 backdrop-filter／大面積 blur，動畫僅燈號 opacity/transform 合成層。 */
+#wf-lobby{position:fixed;inset:0;z-index:99999;overflow-y:auto;-webkit-overflow-scrolling:touch;
+ background-color:#070b18;background-size:cover;background-position:center;background-repeat:no-repeat;
+ color:#f5e9c9;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+ padding:max(10px,env(safe-area-inset-top,0px)) 12px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.wf-wrap{max-width:980px;margin:0 auto}
+/* --- hero：雙神對峙招牌 --- */
+.wf-hero{position:relative;overflow:hidden;border:2px solid #d9ab4e;border-radius:18px;
+ min-height:clamp(118px,21vw,176px);display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:14px 12px 12px;text-align:center;
+ background:
+  radial-gradient(ellipse 55% 120% at 8% 50%,rgba(40,110,255,.38),transparent 65%),
+  radial-gradient(ellipse 55% 120% at 92% 50%,rgba(255,90,20,.36),transparent 65%),
+  linear-gradient(180deg,rgba(10,14,38,.88),rgba(16,10,30,.94));
+ box-shadow:0 0 0 2px #4a340c,0 14px 34px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,230,170,.45)}
+.wf-hero .wf-god{position:absolute;top:0;height:100%;width:27%;max-width:230px;object-fit:cover;object-position:top center;pointer-events:none}
+.wf-hero .wf-god.l{left:0;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent 98%);mask-image:linear-gradient(90deg,#000 55%,transparent 98%)}
+.wf-hero .wf-god.r{right:0;-webkit-mask-image:linear-gradient(270deg,#000 55%,transparent 98%);mask-image:linear-gradient(270deg,#000 55%,transparent 98%)}
+.wf-hero h2{position:relative;z-index:2;margin:0;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;
+ font-size:clamp(26px,6vw,44px);font-weight:900;letter-spacing:.16em;line-height:1.15;
+ background:linear-gradient(180deg,#fff6d8 8%,#ffd968 40%,#b57f16 64%,#ffe9a8 94%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 2px 3px rgba(0,0,0,.9))}
+.wf-hero .wf-sub{position:relative;z-index:2;margin-top:3px;font-size:clamp(11.5px,2.6vw,14px);font-weight:700;
+ letter-spacing:.14em;color:#ffe9b8;text-shadow:0 1px 4px #000}
+.wf-counts{position:relative;z-index:2;display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.wf-count{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:900;
+ padding:4px 12px;border-radius:999px;border:1.5px solid;background:rgba(5,6,18,.78);font-variant-numeric:tabular-nums}
+.wf-count i{width:9px;height:9px;border-radius:50%;flex:none}
+.wf-count.c-empty{border-color:#35d07f;color:#a9f2c6}.wf-count.c-empty i{background:#35d07f;box-shadow:0 0 8px #35d07f}
+.wf-count.c-occ{border-color:#f85149;color:#ffb4ae}.wf-count.c-occ i{background:#f85149;box-shadow:0 0 8px #f85149}
+.wf-count.c-res{border-color:#e3b341;color:#ffe1a0}.wf-count.c-res i{background:#e3b341;box-shadow:0 0 8px #e3b341}
+.wf-conn{font-size:12px;font-weight:900;padding:5px 12px;border-radius:999px;border:1.5px solid #c9a24d88;
+ background:rgba(5,6,18,.78);color:#ffe9b0;white-space:nowrap}
+.wf-conn.on{border-color:#35d07f;color:#a9f2c6}
+.wf-conn.off{border-color:#f85149;color:#ffb4ae}
+/* --- 工具列（黏性） --- */
+.wf-tools{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+ margin:12px -2px 0;padding:9px 10px;border:1.5px solid rgba(201,162,77,.55);border-radius:14px;
+ background:linear-gradient(180deg,rgba(24,18,54,.97),rgba(14,10,36,.97));
+ box-shadow:0 10px 24px rgba(0,0,0,.55)}
+.wf-tools label{font-size:13px;font-weight:900;color:#ffe9b0;display:flex;align-items:center;gap:7px}
+.wf-tools input{width:104px;padding:8px 10px;border-radius:10px;border:1.5px solid #c9a24d88;
+ background:#0d0a26;color:#fff;font-size:14px;font-family:inherit;outline:none;
+ user-select:text;-webkit-user-select:text}
+.wf-tools input:focus{border-color:#ffd94a}
+.wf-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;
+ border:1.5px solid rgba(201,162,77,.55);background:rgba(5,6,18,.75)}
+.wf-seg .wf-segLab{font-size:11px;font-weight:900;color:#cbbd93;padding:0 4px 0 7px;letter-spacing:.08em}
+.wf-seg button{border:0;border-radius:999px;padding:6px 12px;min-height:0;font-size:13px;font-weight:900;
+ background:transparent;color:#e8d9ae;cursor:pointer;font-family:inherit;box-shadow:none;line-height:1.2}
+.wf-seg button.on{background:linear-gradient(180deg,#ffe97a,#e8a81e);color:#3a2405}
+.wf-btn{border:1.5px solid #c9a24d;border-radius:11px;padding:8px 14px;min-height:0;font-weight:900;font-size:13.5px;
+ background:linear-gradient(180deg,#2a1c5e,#1a1140);color:#ffe9b0;cursor:pointer;font-family:inherit;
+ box-shadow:inset 0 1px 0 rgba(255,220,150,.35),0 3px 8px rgba(0,0,0,.5);line-height:1.2}
+.wf-btn:active{transform:scale(.97)}
+.wf-btn.gold{background:linear-gradient(180deg,#ffe97a,#e8a81e);color:#3a2405;border-color:#ffe97a}
+.wf-tools .wf-spacer{flex:1 1 auto}
+#wf-lobbyToast{display:none;margin-top:10px;border:1.5px solid #f85149;color:#ffd7d4;background:rgba(58,15,26,.92);
+ border-radius:11px;padding:9px 13px;font-size:13px;font-weight:800}
+#wf-lobbyToast.show{display:block}
+/* --- 機台卡片（擬真機台） --- */
+#wf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(162px,1fr));gap:12px;margin-top:14px}
+.wf-empty{grid-column:1/-1;text-align:center;padding:46px 16px;font-size:15px;font-weight:800;line-height:1.9;
+ border:1.5px dashed rgba(201,162,77,.6);border-radius:16px;background:rgba(10,8,26,.72)}
+.wf-card{position:relative;display:flex;flex-direction:column;width:100%;min-height:0;padding:8px 8px 9px;
+ border-radius:17px 17px 13px 13px;text-align:left;cursor:pointer;font-family:inherit;color:#f5e9c9;
+ background:linear-gradient(180deg,#332a63 0%,#1d1747 34%,#130e33 72%,#0e0a29 100%);
+ border:1.5px solid #6a5a34;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -10px 18px rgba(0,0,0,.45),0 9px 20px rgba(0,0,0,.6);
+ transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.wf-card:disabled{opacity:1;cursor:default}
+.wf-card:active:not(:disabled){transform:translateY(1px) scale(.99)}
+@media(hover:hover){.wf-card:not(:disabled):hover{transform:translateY(-3px)}}
+.wf-card.empty{border-color:rgba(53,208,127,.8)}
+.wf-card.occupied{border-color:rgba(248,81,73,.5)}
+.wf-card.reserved{border-color:rgba(227,179,65,.85)}
+.wf-card.mine{border-color:#ffd94a;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1.5px #ffd94a,0 0 22px rgba(255,217,74,.4),0 9px 20px rgba(0,0,0,.6)}
+.wf-marquee{display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:10px;
+ background:linear-gradient(180deg,rgba(255,233,184,.16),rgba(0,0,0,.28));
+ border:1px solid rgba(255,220,150,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.wf-lamp{flex:none;width:11px;height:11px;border-radius:50%;background:#888}
+.wf-card.empty .wf-lamp{background:radial-gradient(circle at 35% 32%,#eafff1,#35d07f 55%,#0d7a43);
+ box-shadow:0 0 10px 2px rgba(53,208,127,.75);animation:wfLamp 1.6s ease-in-out infinite}
+.wf-card.occupied .wf-lamp{background:radial-gradient(circle at 35% 32%,#ffe9e7,#f85149 55%,#8f1d17);
+ box-shadow:0 0 9px 1px rgba(248,81,73,.65)}
+.wf-card.reserved .wf-lamp{background:radial-gradient(circle at 35% 32%,#fff6dd,#e3b341 55%,#8a6414);
+ box-shadow:0 0 10px 2px rgba(227,179,65,.75);animation:wfLamp 1s ease-in-out infinite}
+.wf-card.mine .wf-lamp{background:radial-gradient(circle at 35% 32%,#fffbe8,#ffd94a 55%,#a87c10);
+ box-shadow:0 0 12px 3px rgba(255,217,74,.85);animation:wfLamp 1.3s ease-in-out infinite}
+@keyframes wfLamp{50%{transform:scale(1.22);opacity:.72}}
+.wf-id{font-weight:900;font-size:13.5px;letter-spacing:.05em;color:#fff3d0;text-shadow:0 1px 3px #000;white-space:nowrap}
+.wf-no{margin-left:auto;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;font-size:17px;
+ color:#ffd968;text-shadow:0 0 9px rgba(255,180,40,.65),0 1px 2px #000}
+.wf-screen{position:relative;margin-top:7px;padding:7px 6px 0;border-radius:11px;overflow:hidden;
+ background:linear-gradient(180deg,#0b1436,#04071a);border:1px solid rgba(217,171,78,.55);
+ box-shadow:inset 0 0 18px rgba(0,0,0,.85),inset 0 1px 0 rgba(160,200,255,.25)}
+.wf-screen::after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.10) 46%,transparent 60%)}
+.wf-reels{display:flex;gap:4px}
+.wf-reels img{flex:1 1 0;width:0;aspect-ratio:1/1.12;object-fit:cover;border-radius:6px;display:block;
+ border:1px solid rgba(255,220,150,.3);background:#0a0f28}
+.wf-card.occupied .wf-reels img,.wf-card.reserved .wf-reels img{opacity:.42}
+.wf-card.mine .wf-reels img{opacity:1}
+.wf-player{position:absolute;z-index:2;top:11px;left:50%;transform:translateX(-50%);max-width:92%;
+ padding:2px 10px;border-radius:999px;background:rgba(3,4,14,.82);border:1px solid rgba(255,220,150,.5);
+ font-size:11.5px;font-weight:900;color:#ffe9b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wf-screenSt{margin:6px -6px 0;padding:4.5px 6px;text-align:center;font-size:12px;font-weight:900;
+ letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.wf-card.empty .wf-screenSt{background:linear-gradient(180deg,#14532d,#0b3520);color:#a9f2c6}
+.wf-card.occupied .wf-screenSt{background:linear-gradient(180deg,#5c1712,#3a0f0c);color:#ffb4ae}
+.wf-card.reserved .wf-screenSt{background:linear-gradient(180deg,#5e470c,#3d2f06);color:#ffe1a0}
+.wf-card.mine .wf-screenSt{background:linear-gradient(180deg,#ffe97a,#d99a16);color:#3a2405}
+.wf-card.joining .wf-screenSt{background:linear-gradient(180deg,#ffe97a,#d99a16);color:#3a2405;animation:wfJoin .7s ease-in-out infinite alternate}
+@keyframes wfJoin{from{opacity:.65}to{opacity:1}}
+.wf-stats{padding:8px 3px 0}
+.wf-big{display:flex;align-items:baseline;gap:6px}
+.wf-big .lab{font-size:11px;font-weight:900;letter-spacing:.1em;color:#ffd98a}
+.wf-big b{font-size:23px;font-weight:900;line-height:1;color:#fff3d0;font-variant-numeric:tabular-nums;
+ text-shadow:0 0 12px rgba(255,190,70,.45)}
+.wf-big b.hot{color:#ffab5e;text-shadow:0 0 13px rgba(255,130,30,.8)}
+.wf-big .unit{font-size:11.5px;font-weight:800;color:#cbbd93}
+.wf-row{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:12px;color:#d8c9a0}
+.wf-row b{color:#fff3d0;font-variant-numeric:tabular-nums}
+.wf-row.dim{color:#a99a76}.wf-row.dim b{color:#d8c9a0}
+.wf-base{margin-top:9px;height:6px;border-radius:3px;
+ background:linear-gradient(180deg,#ffe9a8,#c98f16 55%,#6a4a0c);box-shadow:0 2px 5px rgba(0,0,0,.6)}
+.wf-card.occupied .wf-base{background:linear-gradient(180deg,#8a7a5c,#5c4f34 55%,#33291a)}
+.wf-foot{text-align:center;font-size:12px;color:#cbbd93;padding:16px 0 4px;line-height:1.75;text-shadow:0 1px 3px #000}
+@media(max-width:560px){
+ #wf-grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:9px}
+ .wf-hero .wf-god{width:31%}
+ .wf-tools input{width:92px}
+}
+@media(max-width:380px){
+ #wf-grid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px}
+ .wf-id{font-size:12.5px}.wf-big b{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){
+ .wf-lamp,.wf-card.joining .wf-screenSt{animation:none}
+ .wf-card{transition:none}
+}
+/* --- 遊戲內機台晶片 --- */
+#wfChip{position:fixed;left:max(6px,env(safe-area-inset-left,0px));
+ top:calc(env(safe-area-inset-top,0px) + 78px);z-index:39;
+ font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+@media(max-height:480px){#wfChip{top:calc(env(safe-area-inset-top,0px) + 50px)}}
+@media(max-width:430px){#wfChip{top:calc(env(safe-area-inset-top,0px) + 66px)}}
+#wfChipBtn{display:flex;align-items:center;gap:6px;max-width:42vw;padding:7px 12px;min-height:0;border-radius:999px;
+ border:1.5px solid #d9ab4e;background:linear-gradient(180deg,rgba(42,28,94,.94),rgba(20,14,52,.94));
+ color:#ffe9b0;font-weight:900;font-size:12.5px;letter-spacing:.03em;cursor:pointer;
+ box-shadow:inset 0 1px 0 rgba(255,220,150,.4),0 5px 16px rgba(0,0,0,.65);white-space:nowrap}
+#wfChipBtn .dot{flex:none;width:9px;height:9px;border-radius:50%;
+ background:radial-gradient(circle at 35% 32%,#eafff1,#35d07f 60%,#0d7a43);box-shadow:0 0 8px rgba(53,208,127,.8)}
+#wfChipBtn.reserved .dot{background:radial-gradient(circle at 35% 32%,#fff6dd,#e3b341 60%,#8a6414);box-shadow:0 0 8px rgba(227,179,65,.8)}
+#wfChipBtn.offline .dot{background:#9aa3b2;box-shadow:none}
+#wfChipLabel{overflow:hidden;text-overflow:ellipsis}
+#wfChipPanel{margin-top:7px;width:min(258px,86vw);border:1.5px solid #d9ab4e;border-radius:15px;
+ background:linear-gradient(180deg,rgba(32,24,74,.97),rgba(16,11,42,.97));
+ box-shadow:0 16px 42px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,230,170,.35);padding:12px;color:#f5e9c9}
+#wfChipInfo{font-size:12.5px;line-height:1.7}
+.wfChipBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.wfChipBtns button{border:1.5px solid rgba(201,162,77,.7);border-radius:10px;padding:9px 6px;min-height:0;
+ font-weight:900;font-size:13px;background:linear-gradient(180deg,#2c2060,#1c1444);color:#ffe9b0;
+ cursor:pointer;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,220,150,.3)}
+.wfChipBtns button:active:not(:disabled){transform:scale(.97)}
+.wfChipBtns button:disabled{opacity:.4;cursor:default}
+.wfChipBtns button.wide{grid-column:1/-1}
+</style>
+<script>
+/* WF 多人選台 SDK — 內嵌於單檔遊戲，零外部引用（整合版，協定與原 SDK 相同）。
+   serverUrl 指向已部署的 Cloudflare Worker；餘額維持遊戲自己的保存方式，SDK 不碰。
+   美化版選台：擬真機台卡片（招牌燈號／螢幕符號／數據面板）、主題 hero（opts.art 傳入本遊戲素材）、
+   空台篩選、未進 BONUS 排序、狀態計數；自己的保留台可點回座並顯示倒數、暱稱跳脫防注入、
+   斷線僅在「本局已入座」時自動回座（重新進遊戲先選台）、回到前景立即補心跳、錯誤以 callback 通知。 */
+(function (global) {
+  'use strict';
+  var GAMES = { SETH:'戰神賽特', SETH2:'戰神賽特2', THOR:'索爾之槌', DRAGON:'魔龍傳奇',
+    BEASTS:'祥瑞四聖', NEZHA:'神將三太子', GODS:'諸神之戰', TIGER:'夜惑金虎', WUKONG:'超悟空' };
+  var HEARTBEAT_MS = 5 * 60 * 1000;
+
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function uid() { return 'p_' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function mmss(ms) { var s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  function WFMultiplayer(opts) {
+    opts = opts || {};
+    this.serverUrl = (opts.serverUrl || '').replace(/\/$/, '');
+    this.game = (opts.game || 'THOR').toUpperCase();
+    this.mock = !!opts.mock || !this.serverUrl;
+    this.art = opts.art || {};
+    this.playerName = opts.playerName || lsGet('wf-player-name', '玩家');
+    this.playerId = lsGet('wf-player-id', null) || uid();
+    lsSet('wf-player-id', this.playerId);
+    this.token = lsGet('wf-token-' + this.game, null);
+    this.machine = lsGet('wf-machine-' + this.game, null);
+    this.machines = []; this.ws = null; this.seated = false;
+    this.connected = false; this._everConnected = false;
+    this.onSeated = opts.onSeated || function () {};
+    this.onState = opts.onState || function () {};
+    this.onError = opts.onError || function () {};
+    this.onConnection = opts.onConnection || function () {};
+    this.onOffline = opts.onOffline || function () {};
+    this.canReturn = opts.canReturn || function () { return false; };
+    this._hb = null; this._retry = 0; this._closed = false;
+    this._lobby = null; this._cdTimer = null; this._connTimer = null; this._joinPending = null;
+    this._joinSent = false; this._joinTimer = null; this._stateSynced = false;
+    this._filter = 'all'; this._sort = 'id'; this._lastSig = '';
+    var self = this;
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && self.seated) self._send({ type: 'heartbeat', machine: self.machine });
+    });
+    if (this.mock) this._mockInit(); else this._connect();
+  }
+
+  /* ---------- 連線 ---------- */
+  WFMultiplayer.prototype._connect = function () {
+    var self = this;
+    var url = this.serverUrl.replace(/^http/, 'ws') + '/ws/' + this.game;
+    try { this.ws = new WebSocket(url); } catch (e) { this._scheduleReconnect(); return; }
+    clearTimeout(this._connTimer);
+    this._connTimer = setTimeout(function () { self._renderConn(); }, 6000);
+    this.ws.onmessage = function (ev) { try { self._onMsg(JSON.parse(ev.data)); } catch (e) {} };
+    this.ws.onopen = function () {
+      self._retry = 0; self.connected = true; self._everConnected = true;
+      clearTimeout(self._connTimer); self._renderConn(); self.onConnection(true);
+      /* 本局已入座時斷線重連：憑 token 自動回原機台。
+         重新開啟遊戲（seated=false）不自動入座，先顯示選台畫面，自己的保留台可點回座。 */
+      self._stateSynced = false;
+      if (self.seated && self.machine && self.token && !self._joinPending)
+        self._joinPending = self.machine; /* 斷線重連回座同樣排隊，等 state 同步後送出 */
+      self._startHeartbeat();
+    };
+    this.ws.onclose = function () {
+      self.connected = false; self._stateSynced = false; self._joinSent = false;
+      clearInterval(self._hb); clearTimeout(self._joinTimer);
+      self._renderConn(); self.onConnection(false);
+      if (!self._closed) self._scheduleReconnect();
+    };
+    this.ws.onerror = function () { try { self.ws.close(); } catch (e) {} };
+  };
+  WFMultiplayer.prototype._scheduleReconnect = function () {
+    var self = this;
+    setTimeout(function () { if (!self._closed) self._connect(); },
+      Math.min(30000, 1000 * Math.pow(2, self._retry++))); /* 指數退避重連 */
+  };
+  WFMultiplayer.prototype._send = function (o) {
+    if (this.mock) return this._mockMsg(o);
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+  };
+  WFMultiplayer.prototype._startHeartbeat = function () {
+    var self = this; clearInterval(this._hb);
+    this._hb = setInterval(function () {
+      if (self.seated) self._send({ type: 'heartbeat', machine: self.machine });
+    }, HEARTBEAT_MS);
+  };
+  WFMultiplayer.prototype._onMsg = function (m) {
+    if (m.type === 'state') { this.machines = m.machines; this._stateSynced = true;
+      this.onState(m.machines); this._render(); this._flushJoin(); }
+    else if (m.type === 'joined') {
+      this.seated = true; this.machine = m.machine; this.token = m.token;
+      this._joinPending = null; this._joinSent = false; clearTimeout(this._joinTimer);
+      lsSet('wf-token-' + this.game, this.token); lsSet('wf-machine-' + this.game, this.machine);
+      this._closeLobby(); this.onSeated(m.machine, m.rejoined);
+    }
+    else if (m.type === 'error') { this._joinPending = null; this._joinSent = false;
+      clearTimeout(this._joinTimer); this._render(); this.onError(m.message || m.code, m.code); }
+  };
+
+  /* ---------- 操作 ---------- */
+  WFMultiplayer.prototype._sendJoin = function (machine) {
+    /* 入座排隊：WS 未開啟或 state 尚未同步時先排隊，同步後由 _flushJoin 送出，
+       避免冷啟動首次點擊入座訊息被丟棄、卡片卡在「入座中」需刷新。 */
+    this._joinPending = machine; this._joinSent = false;
+    this._flushJoin();
+    this._render();
+  };
+  WFMultiplayer.prototype._flushJoin = function () {
+    if (!this._joinPending || this._joinSent) return;
+    if (this.mock) { this._joinSent = true; this._mockMsg({ type: 'join', machine: this._joinPending }); return; }
+    if (!this.ws || this.ws.readyState !== 1 || !this._stateSynced) return; /* 等 WS 開啟＋state 同步 */
+    var self = this;
+    this._joinSent = true;
+    this.ws.send(JSON.stringify({ type: 'join', machine: this._joinPending,
+      playerId: this.playerId, playerName: this.playerName, token: this.token || undefined }));
+    clearTimeout(this._joinTimer);
+    this._joinTimer = setTimeout(function () {
+      /* 8 秒未收到 joined/error：視為遺失，允許重送（伺服器以 playerId/token 冪等處理） */
+      if (self._joinPending && !self.seated) { self._joinSent = false; self._flushJoin(); }
+    }, 8000);
+  };
+  WFMultiplayer.prototype.join = function (machine) { this._sendJoin(machine); };
+  WFMultiplayer.prototype.leave = function () { /* 主動離開：立即釋放 */
+    if (this.machine) this._send({ type: 'leave', machine: this.machine });
+    this.seated = false; this.machine = null; this.token = null;
+    this._joinPending = null; this._joinSent = false; clearTimeout(this._joinTimer);
+    lsSet('wf-machine-' + this.game, null); lsSet('wf-token-' + this.game, null);
+  };
+  WFMultiplayer.prototype.reserve = function () { /* 保留 10 分鐘，憑 token 回座 */
+    this._send({ type: 'reserve', machine: this.machine }); this.seated = false;
+  };
+  WFMultiplayer.prototype.reportSpin = function (r) {
+    if (!this.seated) return;
+    this._send({ type: 'spin-report', machine: this.machine,
+      bet: r.bet, win: r.win, bonus: !!r.bonus });
+  };
+  WFMultiplayer.prototype.destroy = function () {
+    this._closed = true; clearInterval(this._hb);
+    if (this.ws) this.ws.close(); this._closeLobby();
+  };
+
+  /* ---------- 選台畫面 UI（美化版・手機 RWD） ---------- */
+  WFMultiplayer.prototype.openLobby = function () {
+    this._closeLobby();
+    var self = this, d = document.createElement('div'), art = this.art;
+    d.id = 'wf-lobby';
+    if (art.bg) d.style.backgroundImage =
+      'linear-gradient(180deg,rgba(4,6,18,.82),rgba(8,6,24,.9) 55%,rgba(4,4,16,.94)),' + art.bg;
+    var gods = (art.heroL ? '<img class="wf-god l" src="' + art.heroL + '" alt="" draggable="false">' : '') +
+               (art.heroR ? '<img class="wf-god r" src="' + art.heroR + '" alt="" draggable="false">' : '');
+    d.innerHTML = '<div class="wf-wrap">' +
+      '<div class="wf-hero">' + gods +
+        '<h2>' + esc(GAMES[this.game] || this.game) + '</h2>' +
+        '<div class="wf-sub">機 台 大 廳 ・ WF_' + this.game + '_1～50</div>' +
+        '<div class="wf-counts">' +
+          '<span class="wf-count c-empty"><i></i>空台 <span id="wf-cEmpty">–</span></span>' +
+          '<span class="wf-count c-occ"><i></i>有人 <span id="wf-cOcc">–</span></span>' +
+          '<span class="wf-count c-res"><i></i>保留 <span id="wf-cRes">–</span></span>' +
+          '<span id="wf-conn" class="wf-conn">連線中…</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="wf-tools">' +
+        '<label>暱稱 <input id="wf-name" maxlength="12" autocomplete="off"></label>' +
+        '<span class="wf-seg" role="group" aria-label="篩選機台"><span class="wf-segLab">篩選</span>' +
+          '<button type="button" data-filter="all">全部</button>' +
+          '<button type="button" data-filter="empty">只看空台</button></span>' +
+        '<span class="wf-seg" role="group" aria-label="排序方式"><span class="wf-segLab">排序</span>' +
+          '<button type="button" data-sort="id">編號</button>' +
+          '<button type="button" data-sort="bonus">未進 BONUS ↓</button></span>' +
+        '<span class="wf-spacer"></span>' +
+        '<button class="wf-btn" id="wf-offlineBtn" type="button">離線單機遊玩</button>' +
+        '<button class="wf-btn gold" id="wf-backBtn" type="button">返回遊戲</button>' +
+      '</div>' +
+      '<div id="wf-lobbyToast" role="alert"></div>' +
+      '<div id="wf-grid"></div>' +
+      '<div class="wf-foot">每台未進 BONUS 轉數／RTP／總轉數獨立保存・點空台入座<br>' +
+      '心跳每 5 分鐘・斷線自動保留 10 分鐘（憑 token 回座）・餘額保存在本機<br>' +
+      '連不上伺服器時可先離線單機遊玩，之後再回選台入座</div>' +
+    '</div>';
+    document.body.appendChild(d); this._lobby = d; this._lastSig = '';
+    var nameInput = d.querySelector('#wf-name');
+    nameInput.value = this.playerName;
+    nameInput.addEventListener('change', function () {
+      var v = nameInput.value.trim().slice(0, 12) || '玩家';
+      nameInput.value = v; self.playerName = v; lsSet('wf-player-name', v);
+    });
+    nameInput.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    d.querySelector('#wf-offlineBtn').addEventListener('click', function () { self.onOffline(); });
+    var back = d.querySelector('#wf-backBtn');
+    back.style.display = this.canReturn() ? '' : 'none';
+    back.addEventListener('click', function () { self._closeLobby(); });
+    d.addEventListener('click', function (e) {
+      var f = e.target.closest ? e.target.closest('[data-filter]') : null;
+      if (f) { self._filter = f.getAttribute('data-filter'); self._renderTools(); self._render(); return; }
+      var so = e.target.closest ? e.target.closest('[data-sort]') : null;
+      if (so) { self._sort = so.getAttribute('data-sort'); self._renderTools(); self._render(); return; }
+      var b = e.target.closest ? e.target.closest('[data-machine]') : null;
+      if (!b || b.disabled) return;
+      self.join(b.getAttribute('data-machine'));
+    });
+    this._renderTools(); this._renderConn(); this._render();
+    clearInterval(this._cdTimer);
+    this._cdTimer = setInterval(function () { self._tickCountdown(); }, 1000);
+  };
+  WFMultiplayer.prototype.closeLobby = function () { this._closeLobby(); };
+  WFMultiplayer.prototype._closeLobby = function () {
+    clearInterval(this._cdTimer); this._cdTimer = null;
+    if (this._lobby) { this._lobby.remove(); this._lobby = null; }
+  };
+  WFMultiplayer.prototype.lobbyToast = function (msg) {
+    var t = this._lobby && this._lobby.querySelector('#wf-lobbyToast');
+    if (!t) return false;
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3600);
+    return true;
+  };
+  WFMultiplayer.prototype._renderTools = function () {
+    if (!this._lobby) return;
+    var self = this;
+    this._lobby.querySelectorAll('[data-filter]').forEach(function (b) {
+      b.className = b.getAttribute('data-filter') === self._filter ? 'on' : ''; });
+    this._lobby.querySelectorAll('[data-sort]').forEach(function (b) {
+      b.className = b.getAttribute('data-sort') === self._sort ? 'on' : ''; });
+  };
+  WFMultiplayer.prototype._renderConn = function () {
+    var el = this._lobby && this._lobby.querySelector('#wf-conn'); if (!el) return;
+    if (this.mock) { el.textContent = '離線預覽'; el.className = 'wf-conn'; return; }
+    if (this.connected) { el.textContent = '已連線'; el.className = 'wf-conn on'; }
+    else if (this._everConnected) { el.textContent = '連線中斷・重連中…'; el.className = 'wf-conn off'; }
+    else { el.textContent = '連線中…（可先離線單機）'; el.className = 'wf-conn off'; }
+  };
+  WFMultiplayer.prototype._tickCountdown = function () {
+    if (!this._lobby) return;
+    var now = Date.now(), spans = this._lobby.querySelectorAll('[data-until]');
+    for (var i = 0; i < spans.length; i++)
+      spans[i].textContent = mmss(Number(spans[i].getAttribute('data-until')) - now);
+  };
+  WFMultiplayer.prototype._cardHtml = function (m, now) {
+    var s = m.stats || {}, rtp = s.rtp == null ? '—' : (s.rtp * 100).toFixed(1) + '%';
+    var mine = !!(this.machine && m.id === this.machine && this.token);
+    var joining = this._joinPending === m.id;
+    var st, enabled = false;
+    if (joining) st = '入座中…';
+    else if (mine && m.status === 'occupied') { st = '你的機台・點此返回'; enabled = true; }
+    else if (mine && m.status === 'reserved') { st = '保留中（你的）・點此回座'; enabled = true; }
+    else if (m.status === 'empty') { st = '空台・點此入座'; enabled = true; }
+    else if (m.status === 'occupied') st = '有人遊玩中';
+    else st = '保留中';
+    if (!joining && m.status === 'reserved' && m.reservedUntil && !(mine))
+      st += '・剩 <span data-until="' + m.reservedUntil + '">' + mmss(m.reservedUntil - now) + '</span>';
+    if (!joining && mine && m.status === 'reserved' && m.reservedUntil)
+      st = '保留中（你的）・剩 <span data-until="' + m.reservedUntil + '">' +
+        mmss(m.reservedUntil - now) + '</span>・點此回座';
+    var syms = this.art.syms || [], reels = '';
+    if (syms.length) {
+      var n = m.n || 1;
+      reels = [syms[n % syms.length], syms[(n * 3 + 1) % syms.length], syms[(n * 5 + 2) % syms.length]]
+        .map(function (u) { return '<img src="' + u + '" alt="" draggable="false" decoding="async">'; }).join('');
+    }
+    var since = Number(s.spinsSinceBonus || 0);
+    return '<button type="button" class="wf-card ' + m.status + (mine ? ' mine' : '') + (joining ? ' joining' : '') +
+      '" data-machine="' + m.id + '"' + (enabled ? '' : ' disabled') +
+      ' aria-label="' + m.id + ' ' + st.replace(/<[^>]+>/g, '') + '">' +
+      '<div class="wf-marquee"><span class="wf-lamp"></span><span class="wf-id">' + m.id + '</span>' +
+      '<span class="wf-no">' + (m.n < 10 ? '0' + m.n : m.n) + '</span></div>' +
+      '<div class="wf-screen"><div class="wf-reels">' + reels + '</div>' +
+      (!mine && m.playerName ? '<div class="wf-player">' + esc(m.playerName) + '</div>' : '') +
+      '<div class="wf-screenSt">' + st + '</div></div>' +
+      '<div class="wf-stats">' +
+        '<div class="wf-big"><span class="lab">未進 BONUS</span><b' + (since >= 200 ? ' class="hot"' : '') + '>' +
+          fmtNum(since) + '</b><span class="unit">轉</span></div>' +
+        '<div class="wf-row"><span>RTP <b>' + rtp + '</b></span><span>總轉數 <b>' + fmtNum(s.spins) + '</b></span></div>' +
+        '<div class="wf-row dim"><span>最大贏分</span><b>' + fmtNum(s.biggestWin) + '</b></div>' +
+      '</div><div class="wf-base"></div></button>';
+  };
+  WFMultiplayer.prototype._render = function () {
+    var g = this._lobby && this._lobby.querySelector('#wf-grid'); if (!g) return;
+    if (!this.machines.length) {
+      g.innerHTML = '<div class="wf-empty">連線伺服器中…<br>若長時間沒有回應，可先點「離線單機遊玩」</div>';
+      return;
+    }
+    var counts = { empty: 0, occupied: 0, reserved: 0 };
+    this.machines.forEach(function (m) { if (counts[m.status] != null) counts[m.status]++; });
+    var ce = this._lobby.querySelector('#wf-cEmpty'), co = this._lobby.querySelector('#wf-cOcc'),
+        cr = this._lobby.querySelector('#wf-cRes');
+    if (ce) ce.textContent = counts.empty;
+    if (co) co.textContent = counts.occupied;
+    if (cr) cr.textContent = counts.reserved;
+    /* 簽名未變不重繪，避免他人每轉回報造成卡片圖片閃爍；倒數由 tick 更新 */
+    var sig = this._filter + '|' + this._sort + '|' + (this._joinPending || '') + '|' +
+      this.machines.map(function (m) {
+        var s = m.stats || {};
+        return [m.id, m.status, m.playerName || '', s.spins, s.spinsSinceBonus, s.biggestWin,
+          s.rtp == null ? '' : s.rtp.toFixed(4)].join(',');
+      }).join(';');
+    if (sig === this._lastSig) return;
+    this._lastSig = sig;
+    var self = this, now = Date.now();
+    var list = this.machines.slice();
+    if (this._filter === 'empty')
+      list = list.filter(function (m) {
+        return m.status === 'empty' || (self.machine && m.id === self.machine && self.token); });
+    if (this._sort === 'bonus')
+      list.sort(function (a, b) {
+        return ((b.stats || {}).spinsSinceBonus || 0) - ((a.stats || {}).spinsSinceBonus || 0) ||
+          (a.n || 0) - (b.n || 0); });
+    else list.sort(function (a, b) { return (a.n || 0) - (b.n || 0); });
+    g.innerHTML = list.length ? list.map(function (m) { return self._cardHtml(m, now); }).join('')
+      : '<div class="wf-empty">目前沒有空台<br>稍等片刻，或切回「全部」看看保留倒數</div>';
+  };
+
+  /* ---------- Mock 模式：離線預覽（假資料在本機模擬） ---------- */
+  WFMultiplayer.prototype._mockInit = function () {
+    var self = this, names = ['阿宏', '小美', 'KEN', '阿哲', 'Lulu'];
+    this.machines = Array.from({ length: 50 }, function (_, i) {
+      var r = Math.random(), st = r < .55 ? 'empty' : (r < .85 ? 'occupied' : 'reserved');
+      var bet = Math.floor(Math.random() * 200000);
+      return { id: 'WF_' + self.game + '_' + (i + 1), n: i + 1, status: st,
+        playerName: st === 'empty' ? null : names[i % names.length],
+        reservedUntil: st === 'reserved' ? Date.now() + 600000 : null,
+        stats: { spins: Math.floor(bet / 100), totalBet: bet,
+          totalWin: Math.floor(bet * (0.9 + Math.random() * 0.12)),
+          rtp: bet ? 0.9 + Math.random() * 0.12 : null,
+          spinsSinceBonus: Math.floor(Math.random() * 300),
+          bonusCount: Math.floor(Math.random() * 20),
+          biggestWin: Math.floor(Math.random() * 50000) } };
+    });
+    setTimeout(function () { self.onState(self.machines); self._render(); }, 0);
+  };
+  WFMultiplayer.prototype._mockMsg = function (o) {
+    var self = this, m = this.machines.find(function (x) { return x.id === o.machine; });
+    if (o.type === 'join') {
+      if (m && (m.status === 'empty' || m.id === this.machine)) {
+        m.status = 'occupied'; m.playerName = this.playerName; m.reservedUntil = null;
+        this._onMsg({ type: 'joined', machine: m.id, token: 'mock-token', rejoined: false });
+        return;
+      } else this.onError('機台有人或保留中', 'OCCUPIED');
+    } else if (o.type === 'leave' && m) { m.status = 'empty'; m.playerName = null; }
+    else if (o.type === 'reserve' && m) { m.status = 'reserved'; m.reservedUntil = Date.now() + 600000; }
+    else if (o.type === 'spin-report' && m) {
+      var s = m.stats; s.spins++; s.totalBet += o.bet; s.totalWin += o.win;
+      s.rtp = s.totalBet ? s.totalWin / s.totalBet : null;
+      s.spinsSinceBonus = o.bonus ? 0 : s.spinsSinceBonus + 1;
+    }
+    this.onState(this.machines); this._render();
+  };
+
+  WFMultiplayer.GAMES = GAMES;
+  global.WFMultiplayer = WFMultiplayer;
+})(window);
+</script>
+<script>
+/* ===== 諸神之戰 × WF 多人選台串接 =====
+   進遊戲先選台（WF_GODS_1～50），入座後才能旋轉／購買特色；每轉結算回報該台數據；
+   連不上伺服器可離線單機遊玩。餘額與遊戲邏輯不動（IMG／S／msg 為遊戲本體全域）。 */
+(function () {
+  'use strict';
+  var wfOffline = false, wf = null, lastRejoinTry = 0;
+
+  function toast(t) { if (!wf || !wf.lobbyToast(t)) msg(t); }
+
+  /* 遊戲 doSpin／buyFeature 入口與結算尾端呼叫的 hook */
+  window.__wfCanPlay = function () { return wfOffline || !!(wf && wf.seated); };
+  window.__wfGate = function () {
+    if (wf && !document.getElementById('wf-lobby')) wf.openLobby();
+    toast('請先選擇機台入座，或使用離線單機遊玩');
+  };
+  window.__wfReport = function (r) { if (wf && wf.seated && !wfOffline) wf.reportSpin(r); };
+
+  /* 遊戲內機台晶片：顯示機台編號與換台／保留／離開 */
+  var chip = document.createElement('div');
+  chip.id = 'wfChip'; chip.style.display = 'none';
+  chip.innerHTML =
+    '<button type="button" id="wfChipBtn" aria-haspopup="true"><span class="dot"></span><span id="wfChipLabel"></span><span>▾</span></button>' +
+    '<div id="wfChipPanel" hidden><div id="wfChipInfo"></div><div class="wfChipBtns">' +
+    '<button type="button" data-act="reseat">回座</button>' +
+    '<button type="button" data-act="switch">換台</button>' +
+    '<button type="button" data-act="reserve">保留 10 分鐘</button>' +
+    '<button type="button" data-act="leave">離開機台</button>' +
+    '<button type="button" data-act="lobby" class="wide">選台連線</button>' +
+    '</div></div>';
+  document.body.appendChild(chip);
+  var chipBtn = chip.querySelector('#wfChipBtn'), chipLabel = chip.querySelector('#wfChipLabel'),
+      panel = chip.querySelector('#wfChipPanel'), info = chip.querySelector('#wfChipInfo');
+  chipBtn.addEventListener('click', function () { panel.hidden = !panel.hidden; });
+
+  function mode() {
+    if (wf && wf.seated) return 'seated';
+    if (wf && wf.machine && wf.token && !wfOffline) return 'reserved';
+    if (wfOffline) return 'offline';
+    return 'none';
+  }
+  function ownMachine() {
+    if (!wf || !wf.machine) return null;
+    for (var i = 0; i < wf.machines.length; i++)
+      if (wf.machines[i].id === wf.machine) return wf.machines[i];
+    return null;
+  }
+  function updateChip() {
+    var m = mode();
+    var modeSel = document.getElementById('modeSel');
+    var hide = m === 'none' || (modeSel && modeSel.classList.contains('show'));
+    chip.style.display = hide ? 'none' : '';
+    if (m === 'none') { panel.hidden = true; return; }
+    chipBtn.className = m === 'seated' ? '' : m;
+    chipLabel.textContent = m === 'offline' ? '離線單機' : wf.machine;
+    var btns = panel.querySelectorAll('[data-act]');
+    for (var i = 0; i < btns.length; i++) {
+      var act = btns[i].getAttribute('data-act');
+      btns[i].style.display =
+        (m === 'seated' && (act === 'switch' || act === 'reserve' || act === 'leave')) ||
+        (m === 'reserved' && (act === 'reseat' || act === 'switch' || act === 'leave')) ||
+        (m === 'offline' && act === 'lobby') ? '' : 'none';
+    }
+    if (m === 'seated') {
+      var om = ownMachine(), s = om && om.stats;
+      info.innerHTML = '機台 <b>' + wf.machine + '</b>・已入座' +
+        (wf.connected ? '・已連線' : '・連線中斷，自動重連回座') +
+        (s ? '<br>未進 BONUS ' + Number(s.spinsSinceBonus || 0).toLocaleString('en-US') + ' 轉・RTP ' +
+          (s.rtp == null ? '—' : (s.rtp * 100).toFixed(1) + '%') +
+          '・總轉數 ' + Number(s.spins || 0).toLocaleString('en-US') : '');
+    } else if (m === 'reserved') {
+      var rm = ownMachine(), left = rm && rm.reservedUntil ? rm.reservedUntil - Date.now() : null;
+      info.innerHTML = '機台 <b>' + wf.machine + '</b>・保留中' +
+        (left != null && left > 0 ? '（剩 ' + Math.floor(left / 60000) + ':' +
+          ('0' + Math.floor(left / 1000) % 60).slice(-2) + '）' : '（10 分鐘內可回座）') +
+        '<br>保留期間不能旋轉，回座後繼續遊玩';
+    } else {
+      info.innerHTML = '離線單機模式：不佔機台、不回報數據<br>隨時可回選台畫面入座';
+    }
+  }
+  function gameBusy() {
+    try { return !!(S.busy || S.autoLeft > 0); }
+    catch (e) { return false; }
+  }
+  panel.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!b || b.disabled) return;
+    var act = b.getAttribute('data-act');
+    panel.hidden = true;
+    if (act === 'switch' || act === 'lobby') { wf.openLobby(); }
+    else if (act === 'reseat') { wf.join(wf.machine); }
+    else if (act === 'reserve') {
+      wf.reserve(); updateChip();
+      toast('已保留 ' + wf.machine + ' 10 分鐘，點晶片可回座');
+    } else if (act === 'leave') {
+      var id = wf.machine; wf.leave(); updateChip(); wf.openLobby();
+      toast('已離開 ' + id + '，請重新選台');
+    }
+  });
+
+  var bodyBg = '';
+  try { bodyBg = getComputedStyle(document.body).backgroundImage || ''; } catch (e) {}
+  if (bodyBg === 'none') bodyBg = '';
+
+  wf = new WFMultiplayer({
+    serverUrl: 'https://wf-multiplayer.taizikeji.workers.dev',
+    game: 'GODS',
+    art: {
+      bg: bodyBg,
+      heroL: IMG.thor, heroR: IMG.seth,
+      syms: [IMG.thorS, IMG.sethS, IMG.wild, IMG.bonus, IMG.hammer, IMG.ankh, IMG.coin, IMG.gem]
+    },
+    canReturn: function () { return wfOffline || !!(wf && wf.seated); },
+    onOffline: function () {
+      if (wf.seated || (wf.machine && wf.token)) wf.leave(); /* 釋放機台再離線 */
+      wfOffline = true; wf.closeLobby(); updateChip();
+      toast('離線單機模式：不佔機台、不回報數據');
+    },
+    onSeated: function (machineId, rejoined) {
+      wfOffline = false; updateChip();
+      toast(rejoined ? '已回座 ' + machineId : '已入座 ' + machineId + '，祝神戰大獎');
+    },
+    onState: function () { updateChip(); },
+    onConnection: function () { updateChip(); },
+    onError: function (errMsg, code) {
+      if (code === 'NOT_OWNER') {
+        /* 保留逾時或連線身分失效：嘗試憑 token 回原台，失敗會再收到 OCCUPIED/RESERVED */
+        var now = Date.now();
+        if (wf.seated && wf.machine && now - lastRejoinTry > 10000) {
+          lastRejoinTry = now; wf.join(wf.machine);
+        }
+        return;
+      }
+      if ((code === 'OCCUPIED' || code === 'RESERVED') && wf.seated) {
+        /* 換台搶台失敗時伺服器已釋放舊台，回到未入座狀態重新選台 */
+        wf.seated = false; updateChip();
+        if (!document.getElementById('wf-lobby')) wf.openLobby();
+      }
+      toast(errMsg);
+    }
+  });
+  window.__wf = wf; /* 除錯/驗證用 */
+
+  /* 旋轉中鎖定換台類按鈕；未入座且非離線時旋轉鍵變暗提示；陣營選擇畫面時隱藏晶片 */
+  setInterval(function () {
+    var busy = gameBusy(), btns = panel.querySelectorAll('[data-act]');
+    for (var i = 0; i < btns.length; i++) btns[i].disabled = busy;
+    var dim = !window.__wfCanPlay();
+    ['spinBtn', 'buyBtn', 'autoBtn', 'extraBtn'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.opacity = dim ? '.5' : '';
+    });
+    updateChip(); /* 保留倒數／陣營畫面隱藏 */
+  }, 500);
+
+  updateChip();
+  wf.openLobby(); /* 進遊戲先選台 */
+})();
 </script>
 </body>
 </html>
