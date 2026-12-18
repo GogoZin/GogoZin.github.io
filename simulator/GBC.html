@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>風火 GBC 模擬器</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--shell:#7b5ea7;--shell2:#5d4390;--shell3:#9a7fc4;--ink:#241536}
+body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(1000px 600px at 50% -10%,#3a2a5e,#17102a 60%,#0d0919);color:#eee;min-height:100dvh}
+header{text-align:center;padding:14px 10px 4px}
+header h1{margin:0;font-size:clamp(18px,3vw,26px);letter-spacing:.12em}
+header p{margin:4px 0 0;color:#bdb2d9;font-size:13px}
+main{display:flex;gap:22px;justify-content:center;align-items:flex-start;padding:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+#machineWrap{flex:0 1 auto}
+#machine{position:relative;width:min(420px,94vw);aspect-ratio:75/128;margin:0 auto;border-radius:14px 14px 52px 14px;
+ background:linear-gradient(145deg,var(--shell3),var(--shell) 35%,var(--shell2) 90%);
+ box-shadow:inset 0 2px 3px #ffffff88,inset 0 -8px 18px #00000055,inset 3px 0 6px #ffffff33,0 24px 50px #000a;
+ padding:5.5% 7% 4%;user-select:none;touch-action:none;overflow:hidden}
+#machine:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff2e 0%,transparent 32%);pointer-events:none}
+#cartSlot{position:absolute;top:0;left:12%;right:12%;height:10px;background:#00000038;border-radius:0 0 6px 6px;box-shadow:inset 0 -2px 3px #0008}
+#ir{position:absolute;top:1.2%;right:6%;width:13%;height:2.2%;background:#2a1030;border-radius:4px;box-shadow:inset 0 0 4px #000}
+.screw{position:absolute;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ddd,#888 60%,#555);box-shadow:inset 0 0 2px #000}
+.screw:after{content:"";position:absolute;left:1px;right:1px;top:4.5px;height:2px;background:#444;transform:rotate(40deg)}
+#bezel{position:relative;background:linear-gradient(160deg,#3c3c42,#17171c 60%,#26262c);border-radius:10px 10px 34px 10px;padding:7% 9% 9%;box-shadow:inset 0 0 0 2px #000,inset 0 2px 6px #ffffff33,0 2px 5px #0007}
+#lcdFrame{position:relative;background:#9ca04c;border-radius:3px;overflow:hidden;box-shadow:inset 0 0 18px #0006}
+canvas#lcd{display:block;width:100%;aspect-ratio:160/144;image-rendering:pixelated;background:#e0f8d0}
+#lcdOff{position:absolute;inset:0;background:linear-gradient(150deg,#8b9455,#6d7740 55%,#7d874c);display:none}
+#lcdOff:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff30,transparent 45%)}
+#powerLed{position:absolute;left:3.2%;top:44%;width:9px;height:9px;border-radius:50%;background:#5a1111;box-shadow:inset 0 1px 2px #000}
+#powerLed.on{background:#ff2a2a;box-shadow:0 0 9px #ff2a2a,inset 0 1px 2px #fff8}
+#powerTxt{position:absolute;left:.4%;top:49%;color:#cfcfd6;font-size:clamp(7px,1.8vw,10px);letter-spacing:.08em}
+#logo{margin-top:5%;text-align:center;font-weight:900;font-style:italic;letter-spacing:.02em;font-size:clamp(17px,5.4vw,27px);color:#e8e8ee;text-shadow:0 1px 0 #000}
+#logo .c1{color:#ff5a5a}#logo .c2{color:#ffb84d}#logo .c3{color:#ffe94d}#logo .c4{color:#5ad95a}#logo .c5{color:#4db8ff}
+#controls{position:relative;margin-top:9%;height:34%}
+#dpad{position:absolute;left:2%;top:0;width:34%;aspect-ratio:1}
+#dpad .arm{position:absolute;background:linear-gradient(145deg,#3a3a40,#17171c);box-shadow:0 4px 7px #0009,inset 0 1px 2px #fff4;cursor:pointer}
+#dpad .arm:active,#dpad .arm.down{background:linear-gradient(145deg,#222228,#0c0c10)}
+#dpad .v{left:33.3%;width:33.4%;top:0;height:100%;border-radius:6px}
+#dpad .h{top:33.3%;height:33.4%;left:0;width:100%;border-radius:6px}
+#dpad .hub{position:absolute;left:33.3%;top:33.3%;width:33.4%;height:33.4%;background:radial-gradient(circle at 50% 50%,#000 0 22%,#26262c 26%)}
+#dpad .hit{position:absolute;z-index:2;cursor:pointer}
+#ab{position:absolute;right:0;top:2%;width:42%;aspect-ratio:1.25;transform:rotate(-18deg)}
+.abBtn{position:absolute;width:38%;aspect-ratio:1;border-radius:50%;border:none;cursor:pointer;color:#5c0f2e;font-weight:900;font-size:clamp(13px,4vw,19px);
+ background:radial-gradient(circle at 34% 28%,#ff7eb0,#d81b60 55%,#8e0e3e);box-shadow:0 5px 9px #0009,inset 0 2px 3px #ffffff88,inset 0 -4px 7px #0006}
+.abBtn:active,.abBtn.down{transform:translateY(2px);box-shadow:0 2px 4px #0009,inset 0 2px 3px #ffffff66}
+#btnB{left:4%;top:34%}#btnA{right:2%;top:6%}
+.abLab{position:absolute;color:var(--ink);font-weight:800;font-size:clamp(11px,3.4vw,16px)}
+#startSel{position:absolute;left:50%;transform:translateX(-50%);bottom:16%;display:flex;gap:34px}
+.pillWrap{text-align:center;color:var(--ink);font-weight:800;font-size:clamp(9px,2.8vw,13px);letter-spacing:.14em;transform:rotate(-18deg)}
+.pill{display:block;width:52px;height:13px;border:none;border-radius:8px;cursor:pointer;margin:0 auto 5px;
+ background:linear-gradient(180deg,#4a4a52,#1c1c22);box-shadow:0 3px 5px #0008,inset 0 1px 2px #fff5}
+.pill:active,.pill.down{transform:translateY(1px)}
+#speaker{position:absolute;right:5%;bottom:2.5%;width:30%;height:11%;transform:rotate(-32deg)}
+#speaker i{display:block;height:7px;border-radius:4px;background:#00000055;box-shadow:inset 0 2px 3px #000a,0 1px 0 #ffffff33;margin-bottom:9px}
+#brand{position:absolute;left:8%;bottom:4.5%;color:#00000066;font-weight:800;font-style:italic;font-size:clamp(10px,3vw,14px);letter-spacing:.06em}
+#shellBar{display:flex;gap:9px;justify-content:center;margin-top:13px;align-items:center;color:#cfc6e8;font-size:13px}
+.shellDot{width:26px;height:26px;border-radius:50%;border:2px solid #ffffff55;cursor:pointer;padding:0}
+.shellDot.sel{border-color:#fff;box-shadow:0 0 0 2px #fff6}
+#panel{flex:1 1 340px;max-width:520px;background:#211739e6;border:1px solid #4a3673;border-radius:16px;padding:16px 18px;box-shadow:0 16px 40px #0008}
+#panel h2{font-size:16px;margin:16px 0 8px;color:#d9c9ff}
+#panel h2:first-child{margin-top:0}
+#drop{border:2px dashed #7a5fc0;border-radius:12px;padding:18px;text-align:center;color:#cfc6e8;cursor:pointer;background:#2a1d4a}
+#drop.over{background:#3d2a6b;border-color:#b79aff;color:#fff}
+#drop b{color:#fff;font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button.act{background:#5d4390;color:#fff;border:1px solid #8a6fc0;border-radius:9px;padding:8px 13px;cursor:pointer;font-size:14px}
+button.act:hover{background:#7153ab}button.act:disabled{opacity:.45;cursor:default}
+button.act.primary{background:#d81b60;border-color:#ff7eb0;font-weight:700}
+select,input[type=text]{background:#17102a;color:#eee;border:1px solid #5d4390;border-radius:8px;padding:8px}
+#romInfo,#status{font-size:13px;color:#cfc6e8;line-height:1.65;word-break:break-all}
+#status{color:#9fe8a8;min-height:20px}
+.slot{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:13px;color:#cfc6e8}
+.slot span{flex:1}
+#cheatCode{flex:1;min-width:150px;text-transform:uppercase}
+#cheatList{list-style:none;padding:0;margin:8px 0}
+#cheatList li{display:flex;gap:8px;align-items:center;background:#2a1d4a;border-radius:8px;padding:7px 10px;margin:5px 0;font-size:13px}
+#cheatList code{flex:1;color:#ffe94d}
+#cheatList button{background:none;border:none;color:#ff8fa8;cursor:pointer;font-size:15px}
+.help{font-size:12.5px;color:#a99cc9;line-height:1.7}
+kbd{background:#17102a;border:1px solid #5d4390;border-bottom-width:2px;border-radius:5px;padding:0 6px;font-family:inherit}
+footer{text-align:center;color:#8d80b3;font-size:12px;padding:6px 12px 20px}
+@media(max-width:760px){main{padding:10px;gap:14px}#panel{max-width:94vw}.pill{width:46px}}
+</style></head><body>
+<header><h1>風火 GBC 模擬器</h1><p>風火網路技術 永續經營 堅持免費 最高品質 始終如一</p></header>
+<main>
+ <div id="machineWrap">
+  <div id="machine">
+   <div id="cartSlot"></div><div id="ir"></div>
+   <div id="bezel">
+    <div id="powerLed"></div><div id="powerTxt">POWER</div>
+    <div id="lcdFrame"><canvas id="lcd" width="160" height="144"></canvas><div id="lcdOff"></div></div>
+    <div id="logo">GAME BOY <span class="c1">C</span><span class="c2">O</span><span class="c3">L</span><span class="c4">O</span><span class="c5">R</span></div>
+   </div>
+   <div id="controls">
+    <div id="dpad">
+     <div class="arm v"></div><div class="arm h"></div><div class="hub"></div>
+     <div class="hit" data-btn="up" style="left:33%;top:0;width:34%;height:36%"></div>
+     <div class="hit" data-btn="down" style="left:33%;bottom:0;width:34%;height:36%"></div>
+     <div class="hit" data-btn="left" style="left:0;top:33%;width:36%;height:34%"></div>
+     <div class="hit" data-btn="right" style="right:0;top:33%;width:36%;height:34%"></div>
+    </div>
+    <div id="ab">
+     <button class="abBtn" id="btnB" data-btn="b" aria-label="B">B</button>
+     <button class="abBtn" id="btnA" data-btn="a" aria-label="A">A</button>
+    </div>
+    <div id="startSel">
+     <div class="pillWrap"><button class="pill" data-btn="select" aria-label="SELECT"></button>SELECT</div>
+     <div class="pillWrap"><button class="pill" data-btn="start" aria-label="START"></button>START</div>
+    </div>
+   </div>
+   <div id="brand">FENGHUO</div>
+   <div id="speaker"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   <div class="screw" style="left:3%;top:2%"></div><div class="screw" style="right:3%;top:2%"></div>
+   <div class="screw" style="left:3%;bottom:2%"></div><div class="screw" style="right:3%;bottom:9%"></div>
+  </div>
+  <div id="shellBar">機殼：
+   <button class="shellDot sel" data-shell="purple" style="background:#7b5ea7" title="透紫"></button>
+   <button class="shellDot" data-shell="teal" style="background:#1f8a8a" title="藍綠"></button>
+   <button class="shellDot" data-shell="berry" style="background:#c2185b" title="莓紅"></button>
+   <button class="shellDot" data-shell="kiwi" style="background:#7cb342" title="奇異果綠"></button>
+   <button class="shellDot" data-shell="dandelion" style="background:#f2b705" title="蒲公英黃"></button>
+   <button class="shellDot" data-shell="grape" style="background:#5e35b1" title="葡萄紫"></button>
+   <button class="shellDot" data-shell="clear" style="background:#cfd8dc" title="透明"></button>
+  </div>
+ </div>
+ <section id="panel">
+  <h2>載入遊戲</h2>
+  <div id="drop"><b>點此選擇檔案，或把檔案拖進來</b><br>支援壓縮檔 .zip / .gz（內含 .gb / .gbc），也可直接載入 .gb / .gbc</div>
+  <input type="file" id="file" accept=".zip,.gz,.gb,.gbc,.bin" hidden>
+  <div class="row" style="margin-top:9px">
+   <button class="act primary" id="demoBtn">▶ 內建示範 ROM</button>
+   <button class="act" id="pauseBtn">⏸ 暫停</button>
+   <button class="act" id="resetBtn">↺ 重置</button>
+   <button class="act" id="fsBtn">⛶ 全螢幕</button>
+  </div>
+  <div class="row" style="margin-top:9px">
+   <label>速度 <select id="speedSel"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
+   <label>音量 <input type="range" id="vol" min="0" max="100" value="70" style="vertical-align:middle"></label>
+   <label>DMG 配色 <select id="palSel"><option value="color">彩色（GBC風）</option><option value="sunset">彩色・暖陽</option><option value="ocean">彩色・海洋</option><option value="sakura">彩色・櫻粉</option><option value="green">經典綠</option><option value="gray">灰階</option></select></label>
+  </div>
+  <div id="romInfo">尚未載入遊戲。先按「內建示範 ROM」試機，或載入你自己的遊戲檔。</div>
+  <div id="status"></div>
+  <h2>存檔（localStorage）</h2>
+  <div class="help">遊戲內電池存檔（SRAM）會依遊戲自動存入瀏覽器 localStorage，換遊戲／關閉頁面前自動保存；即時存檔（Save State）有 3 格。</div>
+  <div id="slots"></div>
+  <div class="row">
+   <button class="act" id="exportSav">匯出 .sav</button>
+   <button class="act" id="importSavBtn">匯入 .sav</button>
+   <input type="file" id="savFile" accept=".sav,.srm" hidden>
+  </div>
+  <h2>金手指</h2>
+  <div class="row">
+   <input type="text" id="cheatCode" placeholder="例：016398D2 或 00A-123-456">
+   <button class="act primary" id="addCheat">新增</button>
+  </div>
+  <ul id="cheatList"></ul>
+  <div class="help">支援 GameShark 8 碼（01VVAAAA；91VVAAAA 為 SRAM bank0）與 Game Genie（XXX-XXX / XXX-XXX-XXX），也可直接寫 C000=FF。金手指依遊戲分別記在 localStorage，可勾選開關。</div>
+  <h2>操作</h2>
+  <div class="help">鍵盤：方向鍵／<kbd>WASD</kbd> 移動，<kbd>X</kbd>/<kbd>K</kbd> = A，<kbd>Z</kbd>/<kbd>J</kbd> = B，<kbd>Enter</kbd> = START，<kbd>Shift</kbd> = SELECT。手機可直接點機身按鈕（支援多點觸控）。支援 MBC1／MBC2／MBC3（含 RTC）／MBC5、GBC 彩色／雙倍速／HDMA。DMG（黑白）遊戲預設以 GBC 方式彩色顯示（背景與物件分開配色），可在上方「DMG 配色」切換其他彩色主題、經典綠或灰階，選擇會記住。</div>
+ </section>
+</main>
+<footer>單檔 HTML、零外部引用、離線可玩。請只載入你合法擁有的遊戲備份。</footer>
+<script>'use strict';
+/* WF GBC core — LR35902 CPU / PPU / APU / MBC1,2,3,5, DOM-free */
+const GB_W=160, GB_H=144;
+const DMG_PAL=[[0xE0,0xF8,0xD0],[0x88,0xC0,0x70],[0x34,0x68,0x56],[0x08,0x18,0x20]];
+const GRAY_PAL=[[0xFF,0xFF,0xFF],[0xAA,0xAA,0xAA],[0x55,0x55,0x55],[0x00,0x00,0x00]];
+/* DMG colorization, GBC-style: a DMG game only outputs 4 shades via
+   BGP/OBP0/OBP1, so (like a real GBC running a DMG cart) the background
+   and the two sprite palettes each map those shades to their own colors.
+   That separation is what makes characters pop against the scenery
+   instead of everything sharing one 4-color ramp. */
+const DMG_PALETTES={
+ color:{bg:[[248,240,216],[168,216,120],[58,125,68],[30,58,42]],obj0:[[255,240,216],[255,200,160],[232,72,56],[90,16,32]],obj1:[[232,248,255],[168,224,248],[56,104,216],[16,24,56]]},
+ sunset:{bg:[[255,240,200],[248,184,96],[192,96,48],[72,32,24]],obj0:[[255,248,224],[255,216,128],[216,64,64],[80,16,24]],obj1:[[240,248,255],[160,200,240],[72,96,192],[24,24,64]]},
+ ocean:{bg:[[224,248,248],[120,208,224],[40,120,184],[16,48,88]],obj0:[[255,244,216],[255,192,128],[240,96,64],[96,24,32]],obj1:[[240,255,240],[152,232,168],[48,160,96],[16,64,40]]},
+ sakura:{bg:[[255,240,248],[248,184,216],[216,104,168],[96,32,72]],obj0:[[255,248,232],[255,208,160],[232,80,96],[88,20,40]],obj1:[[240,248,255],[176,216,248],[96,128,224],[32,40,88]]},
+ green:{bg:DMG_PAL,obj0:DMG_PAL,obj1:DMG_PAL},
+ gray:{bg:GRAY_PAL,obj0:GRAY_PAL,obj1:GRAY_PAL}
+};
+function b64enc(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return typeof btoa!=='undefined'?btoa(s):Buffer.from(u8).toString('base64');}
+function b64dec(s){if(typeof atob!=='undefined'){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}return new Uint8Array(Buffer.from(s,'base64'));}
+class GB{
+ constructor(){this.fb=new Uint8ClampedArray(GB_W*GB_H*4);this.fbBack=new Uint8ClampedArray(GB_W*GB_H*4);this.frameCarry=0;this.onAudio=null;this.dmgPalette=DMG_PALETTES.color;this.cheats=[];this.ggPatch=new Map();this.buttons={right:0,left:0,up:0,down:0,a:0,b:0,select:0,start:0};this.rom=null;}
+ loadROM(bytes){
+  this.rom=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+  const r=this.rom;
+  this.title='';for(let i=0x134;i<0x144&&r[i];i++)this.title+=String.fromCharCode(r[i]);
+  this.title=this.title.trim()||'UNTITLED';
+  this.cgb=(r[0x143]===0x80||r[0x143]===0xC0);
+  const cart=r[0x147];this.cartType=cart;
+  this.mbc=0;
+  if([1,2,3].includes(cart))this.mbc=1;else if([5,6].includes(cart))this.mbc=2;
+  else if(cart>=0x0F&&cart<=0x13)this.mbc=3;else if(cart>=0x19&&cart<=0x1E)this.mbc=5;
+  this.hasBattery=[3,6,0x0F,0x10,0x13,0x1B,0x1E].includes(cart);
+  const ramSizes=[0,0,0x2000,0x8000,0x20000,0x10000];
+  let ramSize=ramSizes[r[0x149]]||0;
+  if(this.mbc===2)ramSize=512;
+  if([2,3,0x0C,0x0D,0x12,0x13,0x1A,0x1B,0x1D,0x1E].includes(cart)&&!ramSize)ramSize=0x8000;
+  this.eram=new Uint8Array(ramSize);
+  this.romBanks=Math.max(2,r.length>>14);
+  this.reset();
+  return{title:this.title,cgb:this.cgb,mbc:this.mbc,ramSize,romSize:r.length,hasBattery:this.hasBattery};
+ }
+ reset(){
+  this.A=0x11;this.F=0x80;this.B=0;this.C=0;this.D=0xFF;this.E=0x56;this.H=0;this.L=0x0D;
+  if(!this.cgb){this.A=0x01;this.F=0xB0;this.B=0;this.C=0x13;this.D=0;this.E=0xD8;this.H=0x01;this.L=0x4D;}
+  this.SP=0xFFFE;this.PC=0x0100;this.IME=0;this.imeDelay=0;this.halted=false;this.stopped=false;
+  this.vram=new Uint8Array(0x4000);this.wram=new Uint8Array(0x8000);this.oam=new Uint8Array(0xA0);
+  this.hram=new Uint8Array(0x7F);this.io=new Uint8Array(0x80);
+  this.vbk=0;this.svbk=1;this.romBank=1;this.ramBank=0;this.ramEnabled=false;
+  this.mbc1Mode=0;this.mbc1Low=1;this.mbc1High=0;this.rtcSel=0;this.rtcLatch=0;this.rtcRegs=new Uint8Array(5);
+  this.ly=0;this.dot=0;this.windowLine=0;this.statLine=false;this.frameCarry=0;
+  this.divCounter=0;this.timaCounter=0;this.serialCounter=0;
+  this.speed=1;this.key1Armed=false;
+  this.bgPal=new Uint8Array(64);this.obPal=new Uint8Array(64);
+  for(let i=0;i<8;i++){const g=[0x7FFF,0x56B5,0x294A,0x0000];for(let j=0;j<4;j++){this.bgPal[i*8+j*2]=g[j]&0xFF;this.bgPal[i*8+j*2+1]=g[j]>>8;this.obPal[i*8+j*2]=g[j]&0xFF;this.obPal[i*8+j*2+1]=g[j]>>8;}}
+  this.hdmaSrc=0;this.hdmaDst=0;this.hdmaLen=0;this.hdmaActive=false;
+  this.joypSelect=0x30;this.frameCount=0;this.cycles=0;
+  const io=this.io;
+  io[0x00]=0xCF;io[0x01]=0;io[0x02]=0x7E;io[0x04]=0xAB;io[0x05]=0;io[0x06]=0;io[0x07]=0xF8;
+  io[0x0F]=0xE1;io[0x10]=0x80;io[0x11]=0xBF;io[0x12]=0xF3;io[0x14]=0xBF;io[0x16]=0x3F;io[0x17]=0;io[0x19]=0xBF;
+  io[0x1A]=0x7F;io[0x1B]=0xFF;io[0x1C]=0x9F;io[0x1E]=0xBF;io[0x20]=0xFF;io[0x21]=0;io[0x22]=0;io[0x23]=0xBF;
+  io[0x24]=0x77;io[0x25]=0xF3;io[0x26]=0xF1;io[0x40]=0x91;io[0x41]=0x85;io[0x42]=0;io[0x43]=0;io[0x44]=0;io[0x45]=0;
+  io[0x47]=0xFC;io[0x48]=0xFF;io[0x49]=0xFF;io[0x4A]=0;io[0x4B]=0;io[0x4D]=0x7E;io[0x4F]=0xFE;io[0x51]=0xFF;io[0x52]=0xFF;io[0x53]=0xFF;io[0x54]=0xFF;io[0x55]=0xFF;
+  io[0x68]=0xC0;io[0x6A]=0xC0;io[0x70]=0xF8;
+  for(let i=0x30;i<0x40;i++)io[i]=[0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF][i-0x30];
+  this.apuReset();
+  for(let i=0;i<this.fb.length;i+=4){this.fb[i]=224;this.fb[i+1]=248;this.fb[i+2]=208;this.fb[i+3]=255;this.fbBack[i]=224;this.fbBack[i+1]=248;this.fbBack[i+2]=208;this.fbBack[i+3]=255;}
+ }
+ /* ---------- memory ---------- */
+ romByte(addr){
+  let bank=0,off=addr;
+  if(addr>=0x4000){bank=this.romBank%this.romBanks;off=addr-0x4000;}
+  else if(this.mbc===1&&this.mbc1Mode===1){bank=(this.mbc1High<<5)%this.romBanks;}
+  let v=this.rom[bank*0x4000+off]||0;
+  const p=this.ggPatch.get(addr);
+  if(p&&(p.compare===null||p.compare===v))v=p.value;
+  return v;
+ }
+ read(addr){
+  addr&=0xFFFF;
+  if(addr<0x8000)return this.romByte(addr);
+  if(addr<0xA000)return this.vram[this.vbk*0x2000+(addr-0x8000)];
+  if(addr<0xC000){
+   if(!this.ramEnabled||!this.eram.length)return 0xFF;
+   if(this.mbc===3&&this.rtcSel>=8)return this.rtcRegs[this.rtcSel-8];
+   if(this.mbc===2)return this.eram[addr&0x1FF]|0xF0;
+   return this.eram[(this.ramBank*0x2000+(addr-0xA000))%this.eram.length];
+  }
+  if(addr<0xD000)return this.wram[addr-0xC000];
+  if(addr<0xE000)return this.wram[this.svbk*0x1000+(addr-0xD000)];
+  if(addr<0xFE00)return this.read(addr-0x2000);
+  if(addr<0xFEA0)return this.oam[addr-0xFE00];
+  if(addr<0xFF00)return 0xFF;
+  if(addr<0xFF80)return this.readIO(addr-0xFF00);
+  if(addr<0xFFFF)return this.hram[addr-0xFF80];
+  return this.ieReg||0;
+ }
+ write(addr,val){
+  addr&=0xFFFF;val&=0xFF;
+  if(addr<0x8000){this.writeMBC(addr,val);return;}
+  if(addr<0xA000){this.vram[this.vbk*0x2000+(addr-0x8000)]=val;return;}
+  if(addr<0xC000){
+   if(!this.ramEnabled||!this.eram.length)return;
+   if(this.mbc===3&&this.rtcSel>=8){this.rtcRegs[this.rtcSel-8]=val;return;}
+   if(this.mbc===2){this.eram[addr&0x1FF]=val&0x0F;return;}
+   this.eram[(this.ramBank*0x2000+(addr-0xA000))%this.eram.length]=val;return;
+  }
+  if(addr<0xD000){this.wram[addr-0xC000]=val;return;}
+  if(addr<0xE000){this.wram[this.svbk*0x1000+(addr-0xD000)]=val;return;}
+  if(addr<0xFE00){this.write(addr-0x2000,val);return;}
+  if(addr<0xFEA0){this.oam[addr-0xFE00]=val;return;}
+  if(addr<0xFF00)return;
+  if(addr<0xFF80){this.writeIO(addr-0xFF00,val);return;}
+  if(addr<0xFFFF){this.hram[addr-0xFF80]=val;return;}
+  this.ieReg=val;
+ }
+ writeMBC(addr,val){
+  if(this.mbc===1){
+   if(addr<0x2000)this.ramEnabled=(val&0x0F)===0x0A;
+   else if(addr<0x4000){this.mbc1Low=val&0x1F;if(!this.mbc1Low)this.mbc1Low=1;this.romBank=(this.mbc1High<<5)|this.mbc1Low;}
+   else if(addr<0x6000){this.mbc1High=val&3;this.romBank=(this.mbc1High<<5)|this.mbc1Low;if(this.mbc1Mode===1)this.ramBank=this.mbc1High;}
+   else{this.mbc1Mode=val&1;this.ramBank=this.mbc1Mode?this.mbc1High:0;}
+  }else if(this.mbc===2){
+   if(addr<0x4000){if(addr&0x100){this.romBank=(val&0x0F)||1;}else this.ramEnabled=(val&0x0F)===0x0A;}
+  }else if(this.mbc===3){
+   if(addr<0x2000)this.ramEnabled=(val&0x0F)===0x0A;
+   else if(addr<0x4000)this.romBank=(val&0x7F)||1;
+   else if(addr<0x6000){if(val<=3){this.ramBank=val;this.rtcSel=0;}else this.rtcSel=val;}
+   else{if(this.rtcLatch===0&&val===1)this.latchRTC();this.rtcLatch=val;}
+  }else if(this.mbc===5){
+   if(addr<0x2000)this.ramEnabled=(val&0x0F)===0x0A;
+   else if(addr<0x3000)this.romBank=(this.romBank&0x100)|val;
+   else if(addr<0x4000)this.romBank=((val&1)<<8)|(this.romBank&0xFF);
+   else if(addr<0x6000)this.ramBank=val&0x0F;
+  }
+ }
+ latchRTC(){const d=new Date();this.rtcRegs[0]=d.getSeconds();this.rtcRegs[1]=d.getMinutes();this.rtcRegs[2]=d.getHours();const days=Math.floor(d.getTime()/86400000)&0x1FF;this.rtcRegs[3]=days&0xFF;this.rtcRegs[4]=(days>>8)&1;}
+ readIO(i){
+  const io=this.io;
+  switch(i){
+   case 0x00:{let v=0xC0|(this.joypSelect&0x30)|0x0F;const b=this.buttons;
+     if(!(this.joypSelect&0x20)){if(b.a)v&=~1;if(b.b)v&=~2;if(b.select)v&=~4;if(b.start)v&=~8;}
+     if(!(this.joypSelect&0x10)){if(b.right)v&=~1;if(b.left)v&=~2;if(b.up)v&=~4;if(b.down)v&=~8;}
+     return v;}
+   case 0x02:return io[i]|0x7E;
+   case 0x04:return (this.divCounter>>8)&0xFF;
+   case 0x07:return io[i]|0xF8;
+   case 0x0F:return io[i]|0xE0;
+   case 0x26:return (io[i]&0x80)|0x70|this.apuStatus();
+   case 0x41:return 0x80|(io[i]&0x78)|((io[0x44]===io[0x45])?4:0)|this.mode();
+   case 0x44:return this.ly;
+   case 0x4D:return this.cgb?((this.speed===2?0x80:0)|(this.key1Armed?1:0)|0x7E):0xFF;
+   case 0x4F:return this.cgb?(0xFE|this.vbk):0xFF;
+   case 0x55:return this.cgb?(this.hdmaActive?(0x00|((this.hdmaLen>>4)-1)&0x7F):0xFF):0xFF;
+   case 0x68:return io[i]|0x40;case 0x69:return this.bgPal[io[0x68]&0x3F];
+   case 0x6A:return io[i]|0x40;case 0x6B:return this.obPal[io[0x6A]&0x3F];
+   case 0x70:return this.cgb?(0xF8|this.svbk):0xFF;
+   default:
+     if(i>=0x10&&i<=0x3F)return this.apuRead(i);
+     return io[i];
+  }
+ }
+ writeIO(i,val){
+  const io=this.io;
+  switch(i){
+   case 0x00:this.joypSelect=val&0x30;io[i]=val;return;
+   case 0x01:io[i]=val;return;
+   case 0x02:io[i]=val;if((val&0x80)&&(val&1)){this.serialCounter=8*512;}return;
+   case 0x04:this.divCounter=0;return;
+   case 0x05:case 0x06:io[i]=val;return;
+   case 0x07:io[i]=val&7;return;
+   case 0x0F:io[i]=val&0x1F;return;
+   case 0x40:{const was=io[i]&0x80;io[i]=val;if(!(val&0x80)){this.ly=0;this.dot=0;this.windowLine=0;this.io[0x44]=0;if(was){for(let j=0;j<this.fb.length;j+=4){this.fb[j]=224;this.fb[j+1]=248;this.fb[j+2]=208;this.fb[j+3]=255;this.fbBack[j]=224;this.fbBack[j+1]=248;this.fbBack[j+2]=208;this.fbBack[j+3]=255;}}}else if(!was){this.ly=0;this.dot=0;this.windowLine=0;this.io[0x44]=0;}return;}
+   case 0x41:io[i]=(io[i]&7)|(val&0x78);this.updateSTAT();return;
+   case 0x44:return;
+   case 0x45:io[i]=val;this.updateSTAT();return;
+   case 0x46:{io[i]=val;const src=val<<8;for(let j=0;j<0xA0;j++)this.oam[j]=this.read(src+j);return;}
+   case 0x4D:if(this.cgb)this.key1Armed=!!(val&1);return;
+   case 0x4F:if(this.cgb)this.vbk=val&1;return;
+   case 0x51:this.hdmaSrc=(this.hdmaSrc&0xFF)|((val&0xFF)<<8);io[i]=val;return;
+   case 0x52:this.hdmaSrc=(this.hdmaSrc&0xFF00)|(val&0xF0);io[i]=val;return;
+   case 0x53:this.hdmaDst=(this.hdmaDst&0xFF)|((val&0x1F)<<8);io[i]=val;return;
+   case 0x54:this.hdmaDst=(this.hdmaDst&0xFF00)|(val&0xF0);io[i]=val;return;
+   case 0x55:{if(!this.cgb)return;const len=((val&0x7F)+1)*0x10;
+     if(val&0x80){this.hdmaLen=len;this.hdmaActive=true;}
+     else if(this.hdmaActive&&(val&0x80)===0){this.hdmaActive=false;}
+     else{for(let j=0;j<len;j++)this.vram[this.vbk*0x2000+((this.hdmaDst+j)&0x1FFF)]=this.read((this.hdmaSrc+j)&0xFFFF);this.hdmaSrc+=len;this.hdmaDst+=len;}
+     io[i]=val;return;}
+   case 0x68:io[i]=val;return;
+   case 0x69:this.bgPal[io[0x68]&0x3F]=val;if(io[0x68]&0x80)io[0x68]=0x80|((io[0x68]+1)&0x3F);return;
+   case 0x6A:io[i]=val;return;
+   case 0x6B:this.obPal[io[0x6A]&0x3F]=val;if(io[0x6A]&0x80)io[0x6A]=0x80|((io[0x6A]+1)&0x3F);return;
+   case 0x70:if(this.cgb)this.svbk=(val&7)||1;return;
+   default:
+     if(i>=0x10&&i<=0x3F){this.apuWrite(i,val);return;}
+     io[i]=val;return;
+  }
+ }
+ mode(){if(!(this.io[0x40]&0x80))return 0;if(this.ly>=144)return 1;if(this.dot<80)return 2;if(this.dot<252)return 3;return 0;}
+ requestInt(bit){this.io[0x0F]|=(1<<bit);}
+ updateSTAT(){
+  const io=this.io;if(!(io[0x40]&0x80)){this.statLine=false;return;}
+  const m=this.mode();
+  const line=!!(((io[0x41]&0x40)&&(io[0x44]===io[0x45]))||((io[0x41]&0x20)&&(m===2))||((io[0x41]&0x10)&&(m===1))||((io[0x41]&0x08)&&(m===0)));
+  if(line&&!this.statLine)this.requestInt(1);
+  this.statLine=line;
+ }
+ setButton(name,down){
+  const was=this.buttons[name];this.buttons[name]=down?1:0;
+  if(down&&!was)this.requestInt(4);
+ }
+ /* ---------- PPU ---------- */
+ renderLine(){
+  const io=this.io,lcdc=io[0x40],y=this.ly,fb=this.fbBack;
+  const bgOn=this.cgb?true:!!(lcdc&1);
+  const winOn=!!(lcdc&0x20)&&bgOn&&y>=io[0x4A]&&io[0x4B]<167;
+  const scx=io[0x43],scy=io[0x42];
+  const bgMapBase=(lcdc&8)?0x1C00:0x1800, winMapBase=(lcdc&0x40)?0x1C00:0x1800;
+  const signedTiles=!(lcdc&0x10);
+  const bgColorIdx=new Uint8Array(160), bgPrio=new Uint8Array(160);
+  for(let x=0;x<160;x++){
+   let ci=0,pal=0,prio=0;
+   if(bgOn){
+    let mx,my,mapBase;
+    if(winOn&&x>=io[0x4B]-7){mx=x-(io[0x4B]-7);my=this.windowLine;mapBase=winMapBase;}
+    else{mx=(x+scx)&0xFF;my=(y+scy)&0xFF;mapBase=bgMapBase;}
+    const tileIdx=this.vram[mapBase+((my>>3)<<5)+(mx>>3)];
+    let attr=0,bank=0;
+    if(this.cgb){attr=this.vram[0x2000+mapBase+((my>>3)<<5)+(mx>>3)];bank=(attr>>3)&1;pal=attr&7;prio=(attr>>7)&1;}
+    let tx=mx&7,ty=my&7;
+    if(attr&0x20)tx=7-tx;if(attr&0x40)ty=7-ty;
+    const tileOff=signedTiles?(0x1000+(((tileIdx<<24)>>24)<<4)):(tileIdx<<4);
+    const lo=this.vram[bank*0x2000+tileOff+ty*2],hi=this.vram[bank*0x2000+tileOff+ty*2+1];
+    const bit=7-tx;ci=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
+   }
+   bgColorIdx[x]=ci;bgPrio[x]=prio;
+   let r,g,b;
+   if(this.cgb){const o=pal*8+ci*2,c=this.bgPal[o]|(this.bgPal[o+1]<<8);r=(c&31)*255/31;g=((c>>5)&31)*255/31;b=((c>>10)&31)*255/31;}
+   else{const shade=(io[0x47]>>(ci*2))&3;const p=this.dmgPalette.bg[shade];r=p[0];g=p[1];b=p[2];}
+   const o=(y*160+x)*4;fb[o]=r;fb[o+1]=g;fb[o+2]=b;fb[o+3]=255;
+  }
+  if(winOn)this.windowLine++;
+  if(!(lcdc&2))return;
+  const tall=!!(lcdc&4),height=tall?16:8;
+  const sprites=[];
+  for(let i=0;i<40&&sprites.length<10;i++){
+   const sy=this.oam[i*4]-16,sx=this.oam[i*4+1]-8;
+   if(y>=sy&&y<sy+height&&sx>-8&&sx<160)sprites.push({i,sy,sx,tile:this.oam[i*4+2],attr:this.oam[i*4+3]});
+  }
+  if(!this.cgb)sprites.sort((a,b)=>a.sx-b.sx||a.i-b.i);
+  for(let si=sprites.length-1;si>=0;si--){
+   const s=sprites[si];let row=y-s.sy;if(s.attr&0x40)row=height-1-row;
+   let tile=s.tile;if(tall)tile&=0xFE;
+   const bank=this.cgb?((s.attr>>3)&1):0;
+   const lo=this.vram[bank*0x2000+tile*16+row*2],hi=this.vram[bank*0x2000+tile*16+row*2+1];
+   for(let px=0;px<8;px++){
+    const x=s.sx+px;if(x<0||x>=160)continue;
+    const bit=(s.attr&0x20)?px:7-px;
+    const ci=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
+    if(!ci)continue;
+    if(bgPrio[x]&&bgColorIdx[x])continue;
+    if((s.attr&0x80)&&bgColorIdx[x])continue;
+    let r,g,b;
+    if(this.cgb){const pal=s.attr&7,o=pal*8+ci*2,c=this.obPal[o]|(this.obPal[o+1]<<8);r=(c&31)*255/31;g=((c>>5)&31)*255/31;b=((c>>10)&31)*255/31;}
+    else{const palReg=(s.attr&0x10)?io[0x49]:io[0x48];const shade=(palReg>>(ci*2))&3;const p=((s.attr&0x10)?this.dmgPalette.obj1:this.dmgPalette.obj0)[shade];r=p[0];g=p[1];b=p[2];}
+    const o=(y*160+x)*4;fb[o]=r;fb[o+1]=g;fb[o+2]=b;fb[o+3]=255;
+   }
+  }
+ }
+ stepPPU(cycles){
+  if(!(this.io[0x40]&0x80))return;
+  let c=cycles;
+  while(c>0){
+   /* Sub-step onto the dot=252 (end of mode 3) and dot=456 boundaries:
+      a whole instruction is 4-24 cycles and can jump straight over 252,
+      which used to skip renderLine() for that scanline and leave the
+      previous frame's line on screen (visible flicker/stale lines). */
+   const boundary=this.dot<252?252:456;
+   const step=Math.min(c,boundary-this.dot);this.dot+=step;c-=step;
+   if(this.dot===252&&this.ly<144){
+    this.renderLine();
+    if(this.hdmaActive){for(let j=0;j<16;j++)this.vram[this.vbk*0x2000+((this.hdmaDst+j)&0x1FFF)]=this.read((this.hdmaSrc+j)&0xFFFF);this.hdmaSrc+=16;this.hdmaDst+=16;this.hdmaLen-=16;if(this.hdmaLen<=0)this.hdmaActive=false;}
+   }
+   if(this.dot>=456){
+    this.dot=0;this.ly++;
+    if(this.ly===144){this.requestInt(0);this.fb.set(this.fbBack);}
+    if(this.ly>153){this.ly=0;this.windowLine=0;}
+    this.io[0x44]=this.ly;
+   }
+   this.updateSTAT();
+  }
+ }
+ stepTimers(cycles){
+  this.divCounter=(this.divCounter+cycles)&0xFFFF;
+  const tac=this.io[0x07];
+  if(tac&4){
+   const period=[1024,16,64,256][tac&3];
+   this.timaCounter+=cycles;
+   while(this.timaCounter>=period){this.timaCounter-=period;this.io[0x05]=(this.io[0x05]+1)&0xFF;if(this.io[0x05]===0){this.io[0x05]=this.io[0x06];this.requestInt(2);}}
+  }
+  if(this.serialCounter>0){this.serialCounter-=cycles;if(this.serialCounter<=0){this.io[0x01]=0xFF;this.io[0x02]&=0x7F;this.requestInt(3);}}
+ }
+ /* ---------- APU (functional square/wave/noise) ---------- */
+ apuReset(){
+  this.ch=[{},{},{},{}].map(()=>({on:false,freq:0,timer:0,phase:0,duty:2,vol:0,envVol:0,envTimer:0,len:0,lenOn:false,sweepTimer:0,shadow:0,lfsr:0x7FFF,wavePos:0}));
+  this.apuCycleAcc=0;this.frameSeq=0;this.frameSeqTimer=0;this.audioBuf=[];
+ }
+ apuStatus(){let v=0;for(let i=0;i<4;i++)if(this.ch[i].on)v|=1<<i;return v;}
+ apuRead(i){
+  const io=this.io;
+  const masks={0x10:0x80,0x11:0x3F,0x12:0,0x13:0xFF,0x14:0xBF,0x16:0x3F,0x17:0,0x18:0xFF,0x19:0xBF,0x1A:0x7F,0x1B:0xFF,0x1C:0x9F,0x1D:0xFF,0x1E:0xBF,0x20:0xFF,0x21:0,0x22:0,0x23:0xBF,0x24:0,0x25:0};
+  if(i in masks)return io[i]|masks[i];
+  return io[i];
+ }
+ apuWrite(i,val){
+  const io=this.io,ch=this.ch;
+  if(i===0x26){if(!(val&0x80)){for(let j=0x10;j<0x26;j++)io[j]=0;for(const c of ch)c.on=false;}io[i]=val&0x80;return;}
+  if(!(io[0x26]&0x80)&&i<0x30)return;
+  io[i]=val;
+  const trig=(idx,lenReg,maxLen)=>{const c=ch[idx];c.on=true;if(!c.len)c.len=maxLen;c.envVol=io[lenReg]>>4;c.envTimer=io[lenReg]&7;c.lfsr=0x7FFF;};
+  switch(i){
+   case 0x11:ch[0].duty=val>>6;ch[0].len=64-(val&0x3F);break;
+   case 0x13:ch[0].freq=(ch[0].freq&0x700)|val;break;
+   case 0x14:ch[0].freq=((val&7)<<8)|(ch[0].freq&0xFF);ch[0].lenOn=!!(val&0x40);if(val&0x80){trig(0,0x12,64);ch[0].shadow=ch[0].freq;ch[0].sweepTimer=io[0x10]>>4||8;}break;
+   case 0x16:ch[1].duty=val>>6;ch[1].len=64-(val&0x3F);break;
+   case 0x18:ch[1].freq=(ch[1].freq&0x700)|val;break;
+   case 0x19:ch[1].freq=((val&7)<<8)|(ch[1].freq&0xFF);ch[1].lenOn=!!(val&0x40);if(val&0x80)trig(1,0x17,64);break;
+   case 0x1A:if(!(val&0x80))ch[2].on=false;break;
+   case 0x1B:ch[2].len=256-val;break;
+   case 0x1D:ch[2].freq=(ch[2].freq&0x700)|val;break;
+   case 0x1E:ch[2].freq=((val&7)<<8)|(ch[2].freq&0xFF);ch[2].lenOn=!!(val&0x40);if(val&0x80&&io[0x1A]&0x80){ch[2].on=true;if(!ch[2].len)ch[2].len=256;ch[2].wavePos=0;}break;
+   case 0x20:ch[3].len=64-(val&0x3F);break;
+   case 0x23:ch[3].lenOn=!!(val&0x40);if(val&0x80)trig(3,0x21,64);break;
+  }
+  if(i===0x12&&!(val&0xF8))ch[0].on=false;
+  if(i===0x17&&!(val&0xF8))ch[1].on=false;
+  if(i===0x21&&!(val&0xF8))ch[3].on=false;
+ }
+ apuStep(cycles){
+  if(!this.onAudio)return;
+  this.frameSeqTimer+=cycles;
+  while(this.frameSeqTimer>=8192){
+   this.frameSeqTimer-=8192;this.frameSeq=(this.frameSeq+1)&7;
+   const io=this.io;
+   if(this.frameSeq%2===0)for(const c of this.ch)if(c.lenOn&&c.len>0){if(--c.len===0)c.on=false;}
+   if(this.frameSeq===2||this.frameSeq===6){const c=this.ch[0],sw=io[0x10];
+     if((sw>>4)&& (sw&7)){if(--c.sweepTimer<=0){c.sweepTimer=sw>>4||8;const d=c.shadow>>(sw&7);c.shadow=(sw&8)?c.shadow-d:c.shadow+d;if(c.shadow>0x7FF)c.on=false;else c.freq=c.shadow;}}}
+   if(this.frameSeq===7){const regs=[0x12,0x17,null,0x21];
+     for(let i=0;i<4;i++){if(regs[i]===null)continue;const c=this.ch[i],r=io[regs[i]],p=r&7;
+       if(p){if(--c.envTimer<=0){c.envTimer=p;if(r&8){if(c.envVol<15)c.envVol++;}else if(c.envVol>0)c.envVol--;}}}}
+  }
+  this.apuCycleAcc+=cycles;
+  const cyclesPerSample=4194304/44100;
+  while(this.apuCycleAcc>=cyclesPerSample){
+   this.apuCycleAcc-=cyclesPerSample;
+   const io=this.io,dutyTable=[0.125,0.25,0.5,0.75];
+   let left=0,right=0;
+   const outs=[0,0,0,0];
+   for(let i=0;i<2;i++){const c=this.ch[i];if(!c.on)continue;
+     c.phase+=(131072/(2048-c.freq))/44100;if(c.phase>=1)c.phase-=1;
+     outs[i]=(c.phase<dutyTable[c.duty]?1:-1)*(c.envVol/15)*0.25;}
+   {const c=this.ch[2];if(c.on){c.phase+=(2097152/(2048-c.freq))/44100;while(c.phase>=32)c.phase-=32;
+     const pos=Math.floor(c.phase),byte=io[0x30+(pos>>1)],nib=(pos&1)?(byte&0xF):(byte>>4);
+     const shift=[4,0,1,2][(io[0x1C]>>5)&3];outs[2]=((nib>>shift)/7.5-1)*0.25;}}
+   {const c=this.ch[3];if(c.on){const div=[8,16,32,48,64,80,96,112][io[0x22]&7],shift=io[0x22]>>4;
+     const rate=4194304/(div<<(shift+1));c.phase+=rate/44100;
+     while(c.phase>=1){c.phase-=1;const xor=(c.lfsr&1)^((c.lfsr>>1)&1);c.lfsr=(c.lfsr>>1)|(xor<<14);if(io[0x22]&8)c.lfsr=(c.lfsr&~0x40)|(xor<<6);}
+     outs[3]=((c.lfsr&1)?-1:1)*(c.envVol/15)*0.2;}}
+   const nr51=io[0x25];
+   for(let i=0;i<4;i++){if(nr51&(1<<i))right+=outs[i];if(nr51&(0x10<<i))left+=outs[i];}
+   const volL=((io[0x24]>>4)&7)+1,volR=(io[0x24]&7)+1;
+   this.audioBuf.push(left*volL/8,right*volR/8);
+   if(this.audioBuf.length>=4096){this.onAudio(new Float32Array(this.audioBuf));this.audioBuf=[];}
+  }
+ }
+ flushAudio(){if(this.onAudio&&this.audioBuf.length){this.onAudio(new Float32Array(this.audioBuf));this.audioBuf=[];}}
+ /* ---------- CPU ---------- */
+ getBC(){return(this.B<<8)|this.C;}getDE(){return(this.D<<8)|this.E;}getHL(){return(this.H<<8)|this.L;}
+ setBC(v){this.B=(v>>8)&0xFF;this.C=v&0xFF;}setDE(v){this.D=(v>>8)&0xFF;this.E=v&0xFF;}
+ setHL(v){this.H=(v>>8)&0xFF;this.L=v&0xFF;}
+ getR(i){switch(i){case 0:return this.B;case 1:return this.C;case 2:return this.D;case 3:return this.E;case 4:return this.H;case 5:return this.L;case 6:return this.read(this.getHL());default:return this.A;}}
+ setR(i,v){v&=0xFF;switch(i){case 0:this.B=v;break;case 1:this.C=v;break;case 2:this.D=v;break;case 3:this.E=v;break;case 4:this.H=v;break;case 5:this.L=v;break;case 6:this.write(this.getHL(),v);break;default:this.A=v;}}
+ fetch(){const v=this.read(this.PC);this.PC=(this.PC+1)&0xFFFF;return v;}
+ fetch16(){const lo=this.fetch();return lo|(this.fetch()<<8);}
+ push16(v){this.SP=(this.SP-1)&0xFFFF;this.write(this.SP,(v>>8)&0xFF);this.SP=(this.SP-1)&0xFFFF;this.write(this.SP,v&0xFF);}
+ pop16(){const lo=this.read(this.SP);this.SP=(this.SP+1)&0xFFFF;const hi=this.read(this.SP);this.SP=(this.SP+1)&0xFFFF;return(hi<<8)|lo;}
+ cond(cc){switch(cc){case 0:return!(this.F&0x80);case 1:return!!(this.F&0x80);case 2:return!(this.F&0x10);default:return!!(this.F&0x10);}}
+ alu(op,v){
+  const a=this.A;let r;
+  switch(op){
+   case 0:r=a+v;this.F=((r&0xFF)?0:0x80)|(((a&0xF)+(v&0xF))>0xF?0x20:0)|(r>0xFF?0x10:0);this.A=r&0xFF;break;
+   case 1:{const c=(this.F&0x10)?1:0;r=a+v+c;this.F=((r&0xFF)?0:0x80)|(((a&0xF)+(v&0xF)+c)>0xF?0x20:0)|(r>0xFF?0x10:0);this.A=r&0xFF;break;}
+   case 2:r=a-v;this.F=((r&0xFF)?0:0x80)|0x40|(((a&0xF)-(v&0xF))<0?0x20:0)|(r<0?0x10:0);this.A=r&0xFF;break;
+   case 3:{const c=(this.F&0x10)?1:0;r=a-v-c;this.F=((r&0xFF)?0:0x80)|0x40|(((a&0xF)-(v&0xF)-c)<0?0x20:0)|(r<0?0x10:0);this.A=r&0xFF;break;}
+   case 4:this.A=a&v;this.F=(this.A?0:0x80)|0x20;break;
+   case 5:this.A=a^v;this.F=this.A?0:0x80;break;
+   case 6:this.A=a|v;this.F=this.A?0:0x80;break;
+   case 7:r=a-v;this.F=((r&0xFF)?0:0x80)|0x40|(((a&0xF)-(v&0xF))<0?0x20:0)|(r<0?0x10:0);break;
+  }
+ }
+ inc8(v){const r=(v+1)&0xFF;this.F=(this.F&0x10)|(r?0:0x80)|(((v&0xF)===0xF)?0x20:0);return r;}
+ dec8(v){const r=(v-1)&0xFF;this.F=(this.F&0x10)|(r?0:0x80)|0x40|(((v&0xF)===0)?0x20:0);return r;}
+ addHL(v){const hl=this.getHL(),r=hl+v;this.F=(this.F&0x80)|(((hl&0xFFF)+(v&0xFFF))>0xFFF?0x20:0)|(r>0xFFFF?0x10:0);this.setHL(r&0xFFFF);}
+ addSPe(e){const r=this.SP+e;this.F=(((this.SP&0xF)+(e&0xF))>0xF?0x20:0)|(((this.SP&0xFF)+(e&0xFF))>0xFF?0x10:0);return r&0xFFFF;}
+ cb(op){
+  const reg=op&7,bit=(op>>3)&7;let v=this.getR(reg);const cyc=reg===6?16:8;
+  if(op<0x40){
+   const carry=(this.F&0x10)?1:0;let r,c;
+   switch(bit){
+    case 0:c=(v>>7)&1;r=((v<<1)|c)&0xFF;break;
+    case 1:c=v&1;r=((v>>1)|(c<<7))&0xFF;break;
+    case 2:c=(v>>7)&1;r=((v<<1)|carry)&0xFF;break;
+    case 3:c=v&1;r=((v>>1)|(carry<<7))&0xFF;break;
+    case 4:c=(v>>7)&1;r=(v<<1)&0xFF;break;
+    case 5:c=v&1;r=((v>>1)|(v&0x80))&0xFF;break;
+    case 6:c=0;r=((v<<4)|(v>>4))&0xFF;break;
+    default:c=v&1;r=(v>>1)&0xFF;
+   }
+   this.F=(r?0:0x80)|(c?0x10:0);this.setR(reg,r);return cyc;
+  }
+  if(op<0x80){this.F=(this.F&0x10)|(((v>>bit)&1)?0:0x80)|0x20;return reg===6?12:8;}
+  if(op<0xC0)v&=~(1<<bit);else v|=(1<<bit);
+  this.setR(reg,v);return cyc;
+ }
+ step(){
+  const pending=(this.ieReg||0)&this.io[0x0F]&0x1F;
+  if(pending){
+   this.halted=false;
+   if(this.IME){
+    this.IME=0;const bit=Math.log2(pending&-pending);
+    this.io[0x0F]&=~(1<<bit);this.push16(this.PC);this.PC=0x40+bit*8;
+    return 20;
+   }
+  }
+  if(this.halted||this.stopped)return 4;
+  if(this.imeDelay>0){if(--this.imeDelay===0)this.IME=1;}
+  const op=this.fetch();
+  if(op>=0x40&&op<0x80&&op!==0x76){const d=(op>>3)&7,s=op&7;this.setR(d,this.getR(s));return(d===6||s===6)?8:4;}
+  if(op>=0x80&&op<0xC0){const s=op&7;this.alu((op>>3)&7,this.getR(s));return s===6?8:4;}
+  if((op&0xC7)===0x06){const d=(op>>3)&7;this.setR(d,this.fetch());return d===6?12:8;}
+  if((op&0xC7)===0x04){const d=(op>>3)&7;this.setR(d,this.inc8(this.getR(d)));return d===6?12:4;}
+  if((op&0xC7)===0x05){const d=(op>>3)&7;this.setR(d,this.dec8(this.getR(d)));return d===6?12:4;}
+  if((op&0xCF)===0x01){const v=this.fetch16(),i=(op>>4)&3;if(i===0)this.setBC(v);else if(i===1)this.setDE(v);else if(i===2)this.setHL(v);else this.SP=v;return 12;}
+  if((op&0xCF)===0x03){const i=(op>>4)&3;if(i===0)this.setBC((this.getBC()+1)&0xFFFF);else if(i===1)this.setDE((this.getDE()+1)&0xFFFF);else if(i===2)this.setHL((this.getHL()+1)&0xFFFF);else this.SP=(this.SP+1)&0xFFFF;return 8;}
+  if((op&0xCF)===0x0B){const i=(op>>4)&3;if(i===0)this.setBC((this.getBC()-1)&0xFFFF);else if(i===1)this.setDE((this.getDE()-1)&0xFFFF);else if(i===2)this.setHL((this.getHL()-1)&0xFFFF);else this.SP=(this.SP-1)&0xFFFF;return 8;}
+  if((op&0xCF)===0x09){const i=(op>>4)&3;this.addHL([this.getBC(),this.getDE(),this.getHL(),this.SP][i]);return 8;}
+  if((op&0xCF)===0xC5){const i=(op>>4)&3;this.push16([this.getBC(),this.getDE(),this.getHL(),(this.A<<8)|(this.F&0xF0)][i]);return 16;}
+  if((op&0xCF)===0xC1){const i=(op>>4)&3,v=this.pop16();if(i===0)this.setBC(v);else if(i===1)this.setDE(v);else if(i===2)this.setHL(v);else{this.A=v>>8;this.F=v&0xF0;}return 12;}
+  if((op&0xC7)===0xC7){this.push16(this.PC);this.PC=op&0x38;return 16;}
+  if((op&0xC7)===0xC6){this.alu((op>>3)&7,this.fetch());return 8;}
+  if((op&0xE7)===0x20){const e=(this.fetch()<<24)>>24;if(this.cond((op>>3)&3)){this.PC=(this.PC+e)&0xFFFF;return 12;}return 8;}
+  if((op&0xE7)===0xC2){const a=this.fetch16();if(this.cond((op>>3)&3)){this.PC=a;return 16;}return 12;}
+  if((op&0xE7)===0xC4){const a=this.fetch16();if(this.cond((op>>3)&3)){this.push16(this.PC);this.PC=a;return 24;}return 12;}
+  if((op&0xE7)===0xC0){if(this.cond((op>>3)&3)){this.PC=this.pop16();return 20;}return 8;}
+  switch(op){
+   case 0x00:return 4;
+   case 0x10:this.fetch();if(this.cgb&&this.key1Armed){this.speed=this.speed===1?2:1;this.key1Armed=false;}else if(!this.cgb)this.stopped=false;return 4;
+   case 0x02:this.write(this.getBC(),this.A);return 8;
+   case 0x12:this.write(this.getDE(),this.A);return 8;
+   case 0x0A:this.A=this.read(this.getBC());return 8;
+   case 0x1A:this.A=this.read(this.getDE());return 8;
+   case 0x22:{const hl=this.getHL();this.write(hl,this.A);this.setHL((hl+1)&0xFFFF);return 8;}
+   case 0x2A:{const hl=this.getHL();this.A=this.read(hl);this.setHL((hl+1)&0xFFFF);return 8;}
+   case 0x32:{const hl=this.getHL();this.write(hl,this.A);this.setHL((hl-1)&0xFFFF);return 8;}
+   case 0x3A:{const hl=this.getHL();this.A=this.read(hl);this.setHL((hl-1)&0xFFFF);return 8;}
+   case 0x08:{const a=this.fetch16();this.write(a,this.SP&0xFF);this.write((a+1)&0xFFFF,this.SP>>8);return 20;}
+   case 0x07:{const c=(this.A>>7)&1;this.A=((this.A<<1)|c)&0xFF;this.F=c?0x10:0;return 4;}
+   case 0x0F:{const c=this.A&1;this.A=((this.A>>1)|(c<<7))&0xFF;this.F=c?0x10:0;return 4;}
+   case 0x17:{const c=(this.A>>7)&1;this.A=((this.A<<1)|((this.F&0x10)?1:0))&0xFF;this.F=c?0x10:0;return 4;}
+   case 0x1F:{const c=this.A&1;this.A=((this.A>>1)|((this.F&0x10)?0x80:0))&0xFF;this.F=c?0x10:0;return 4;}
+   case 0x18:{const e=(this.fetch()<<24)>>24;this.PC=(this.PC+e)&0xFFFF;return 12;}
+   case 0x27:{let a=this.A,adj=0;if(this.F&0x20||(!(this.F&0x40)&&(a&0xF)>9))adj|=6;if(this.F&0x10||(!(this.F&0x40)&&a>0x99)){adj|=0x60;this.F|=0x10;}else this.F&=~0x10;a=(this.F&0x40)?a-adj:a+adj;this.A=a&0xFF;this.F=(this.F&0x50)|(this.A?0:0x80);return 4;}
+   case 0x2F:this.A^=0xFF;this.F|=0x60;return 4;
+   case 0x37:this.F=(this.F&0x80)|0x10;return 4;
+   case 0x3F:this.F=(this.F&0x80)|((this.F&0x10)?0:0x10);return 4;
+   case 0x76:if(!this.IME&&pending){/* HALT bug simplified: fall through */}else this.halted=true;return 4;
+   case 0xC3:this.PC=this.fetch16();return 16;
+   case 0xC9:this.PC=this.pop16();return 16;
+   case 0xCD:{const a=this.fetch16();this.push16(this.PC);this.PC=a;return 24;}
+   case 0xD9:this.PC=this.pop16();this.IME=1;return 16;
+   case 0xE0:this.write(0xFF00+this.fetch(),this.A);return 12;
+   case 0xF0:this.A=this.read(0xFF00+this.fetch());return 12;
+   case 0xE2:this.write(0xFF00+this.C,this.A);return 8;
+   case 0xF2:this.A=this.read(0xFF00+this.C);return 8;
+   case 0xE8:{const e=(this.fetch()<<24)>>24;this.SP=this.addSPe(e);return 16;}
+   case 0xF8:{const e=(this.fetch()<<24)>>24;this.setHL(this.addSPe(e));return 12;}
+   case 0xE9:this.PC=this.getHL();return 4;
+   case 0xF9:this.SP=this.getHL();return 8;
+   case 0xEA:this.write(this.fetch16(),this.A);return 16;
+   case 0xFA:this.A=this.read(this.fetch16());return 16;
+   case 0xF3:this.IME=0;this.imeDelay=0;return 4;
+   case 0xFB:this.imeDelay=2;return 4;
+   case 0xCB:return this.cb(this.fetch());
+   default:return 4;
+  }
+ }
+ applyCheats(){
+  for(const c of this.cheats){
+   if(c.enabled===false)continue;
+   if(c.type==='gs'){
+    if(c.bank!==undefined&&this.eram.length){const old=this.ramEnabled;this.ramEnabled=true;const saveBank=this.ramBank;this.ramBank=c.bank;this.write(c.addr,c.value);this.ramBank=saveBank;this.ramEnabled=old;}
+    else this.write(c.addr,c.value);
+   }
+  }
+ }
+ runFrame(){
+  let budget=70224-(this.frameCarry||0);
+  while(budget>0){
+   const cyc=this.step();
+   const ppuCyc=cyc/this.speed;
+   this.stepPPU(ppuCyc);this.stepTimers(cyc);this.apuStep(cyc);
+   this.cycles+=cyc;budget-=ppuCyc;
+  }
+  this.frameCarry=-budget;
+  this.frameCount++;this.applyCheats();this.flushAudio();
+ }
+ /* ---------- state ---------- */
+ serialize(){
+  const o={v:1,regs:[this.A,this.F,this.B,this.C,this.D,this.E,this.H,this.L,this.SP,this.PC,this.IME,this.ieReg||0],
+   vram:b64enc(this.vram),wram:b64enc(this.wram),oam:b64enc(this.oam),hram:b64enc(this.hram),io:b64enc(this.io),
+   eram:b64enc(this.eram),bgPal:b64enc(this.bgPal),obPal:b64enc(this.obPal),
+   mbc:[this.romBank,this.ramBank,this.ramEnabled?1:0,this.mbc1Mode,this.mbc1Low,this.mbc1High,this.rtcSel,this.vbk,this.svbk,this.speed],
+   ppu:[this.ly,this.dot,this.windowLine],frame:this.frameCount,rtc:Array.from(this.rtcRegs)};
+  return JSON.stringify(o);
+ }
+ deserialize(s){
+  const o=JSON.parse(s);
+  [this.A,this.F,this.B,this.C,this.D,this.E,this.H,this.L,this.SP,this.PC,this.IME,this.ieReg]=o.regs;
+  this.vram.set(b64dec(o.vram));this.wram.set(b64dec(o.wram));this.oam.set(b64dec(o.oam));
+  this.hram.set(b64dec(o.hram));this.io.set(b64dec(o.io));this.bgPal.set(b64dec(o.bgPal));this.obPal.set(b64dec(o.obPal));
+  const er=b64dec(o.eram);if(er.length===this.eram.length)this.eram.set(er);
+  [this.romBank,this.ramBank,this.ramEnabled,this.mbc1Mode,this.mbc1Low,this.mbc1High,this.rtcSel,this.vbk,this.svbk,this.speed]=o.mbc;
+  this.ramEnabled=!!this.ramEnabled;
+  [this.ly,this.dot,this.windowLine]=o.ppu;this.frameCount=o.frame||0;this.frameCarry=0;if(this.fbBack)this.fbBack.set(this.fb);
+  if(o.rtc)this.rtcRegs.set(o.rtc);
+  this.halted=false;this.io[0x44]=this.ly;
+ }
+}
+function parseCheat(text){
+ const t=text.trim().toUpperCase().replace(/\s+/g,'');
+ let m=t.match(/^([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/);
+ if(m&&!text.includes('-')){
+  const type=parseInt(m[1],16),value=parseInt(m[2],16);
+  const addr=parseInt(m[4]+m[3],16);
+  if(type===0x01)return{type:'gs',addr,value};
+  if(type===0x91)return{type:'gs',addr,value,bank:0};
+  if(type>=0x90&&type<=0x9F)return{type:'gs',addr,value,bank:type-0x90};
+  return{type:'gs',addr,value};
+ }
+ m=t.match(/^([0-9A-F]{3})-([0-9A-F]{3})(?:-([0-9A-F]{3}))?$/);
+ if(m){
+  const value=parseInt(m[1].slice(0,2),16);
+  let addr=parseInt(m[1][2]+m[2].slice(0,2),16)^0xF000;
+  let compare=null;
+  if(m[3]){compare=parseInt(m[2][2]+m[3].slice(0,2),16);compare=((compare>>2)|((compare&3)<<6))^0xBA;}
+  return{type:'gg',addr,value,compare};
+ }
+ m=t.match(/^([0-9A-F]{4})[:=]([0-9A-F]{2})$/);
+ if(m)return{type:'gs',addr:parseInt(m[1],16),value:parseInt(m[2],16)};
+ return null;
+}
+if(typeof module!=='undefined')module.exports={GB,parseCheat,b64enc,b64dec,DMG_PAL,GRAY_PAL};
+</script>
+<script>const DEMO_B64="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDUAHO7WZmzA0ACwNzAIMADAANAAgRH4iJAA7czG7m3d3Zmbu7Z2NuDuzM3dyZn7u5Mz5XRiBHQkMgREVNTwAAAADAAAAAEwACATMAuAAAMf7/PgDgQCFsAhEAgAHgAioSEwt4sSD4IUwFEQCYAQAEKhITC3ixIPg+AeBPIUwJEQCYAQAEKhITC3ixIPg+AOBPPoDgaCFMDQYoKuBpBSD6PoDgaiFMDQYIKuBrBSD6PuTgR+BIPlDqAcDqAsCv6gDA6gPAPgrqAAD6AKA86gCg6gTAr+oAAD6T4EDwRP6QIPr6AMA86gDAPiDgAPAA8AAv5g/qBcDmASgL+gHA/pgwBDzqAcD6BcDmAigL+gHA/hA4BD3qAcD6BcDmBCgL+gLA/hg4BD3qAsD6BcDmCCgL+gLA/pgwBDzqAsA+EOAA8ADwAC/mD+oDwD4w4AD6AsDqAP76AcDqAf4+LOoC/q/qA/7wRP6QMPrD3AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAwADAAAAAwAAAAAAAAAAAAMAD8ADAAAAAAAAAAAAAAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAwADAAwAMAAwAAAAAAAAAD8AMwAzADMAPwAAAAAAAAAMADwADAAMAD8AAAAAAAAAPAADAAwAMAA/AAAAAAAAADwAAwAMAAMAPAAAAAAAAAAzADMAPwADAAMAAAAAAAAAPwAwADwAAwA8AAAAAAAAAA8AMAA8ADMADAAAAAAAAAA/AAMADAAMAAwAAAAAAAAADAAzAAwAMwAMAAAAAAAAAAwAMwAPAAMAPAAAAAAAAAAAAAwAAAAMAAAAAAAAAAAADAAzAD8AMwAzAAAAAAAAADwAMwA8ADMAPAAAAAAAAAAPADAAMAAwAA8AAAAAAAAAPAAzADMAMwA8AAAAAAAAAD8AMAA8ADAAPwAAAAAAAAA/ADAAPAAwADAAAAAAAAAADwAwADMAMwAPAAAAAAAAADMAMwA/ADMAMwAAAAAAAAA/AAwADAAMAD8AAAAAAAAAAwADAAMAMwAMAAAAAAAAADMAMwA8ADMAMwAAAAAAAAAwADAAMAAwAD8AAAAAAAAAMwA/AD8AMwAzAAAAAAAAADMAPwA/AD8AMwAAAAAAAAAMADMAMwAzAAwAAAAAAAAAPAAzADwAMAAwAAAAAAAAAAwAMwAzADwADwAAAAAAAAA8ADMAPAAzADMAAAAAAAAADwAwAAwAAwA8AAAAAAAAAD8ADAAMAAwADAAAAAAAAAAzADMAMwAzAD8AAAAAAAAAMwAzADMAMwAMAAAAAAAAADMAMwA/AD8AMwAAAAAAAAAzADMADAAzADMAAAAAAAAAMwAzAAwADAAMAAAAAAAAAD8AAwAMADAAPwAAAAAADw8Qn6B/4H/gf+B/0J+PDyqAFUAqgBVAKoAVQCqAFUALS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tAAAAAAAAAAAAAAAAAAAAAAAALQAAAAAAAAAAAAAAAC0BFxYfGBkmIAEYExQAAAAAAAAtAAAAAAAAAAAAAAAALQAAAAAAAAAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAtAQEVFh4gASMgHgAAAAAAAAAALQAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAAAAAAAAAtAAAAAAAAAAAAAAAALQEeICcWEQEVBCESFQAAAAAAAC0AAAAAAAAAAAAAAAAtARIBEwEkJRIjJQEkFh0AAAAALQAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAAAAAAAAAtAAAAAAAAAAAAAAAALQEdIBIVASogJiMBIyAeAAAAAC0AAAAAAAAAAAAAAAAtASsaIQEYKwEYEwEYExQAAAAALQAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAAAAAAAAAtAAAAAAAAAAAAAAAALQEkEicWAQMBFBkWEiUkAAAAAC0AAAAAAAAAAAAAAAAtASMWEhUqAgAAAAAAAAAAAAAALQAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAAAAAAAAAtAAAAAAAAAAAAAAAALQAAAAAAAAAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAtAAAAAAAAAAAAAAAAAAAAAAAALQAAAAAAAAAAAAAAAC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAT/Y4pyRFGCKJ9T3BHSCEgI+GMIK8QZwgwefxRxjEhFJP9/WFGOMEYYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";</script>
+<script>'use strict';
+const $=id=>document.getElementById(id);
+const gb=new GB();let romKey=null,romName='',running=false,paused=false,raf=0,lastT=0,acc=0,saveTimer=0;
+const cv=$('lcd'),ctx=cv.getContext('2d');const img=ctx.createImageData(160,144);
+function status(s){$('status').textContent=s;}
+function hashBytes(b){let h=0x811c9dc5;for(let i=0;i<b.length;i+=997){h^=b[i];h=Math.imul(h,0x01000193)>>>0;}return b.length.toString(16)+'-'+h.toString(16);}
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){status('localStorage 空間不足，存檔失敗');return false;}}
+/* ---- audio ---- */
+let AC=null,gain=null,nextAudioT=0;
+function ensureAudio(){if(AC){if(AC.state==='suspended')AC.resume();return;}
+ try{AC=new (window.AudioContext||window.webkitAudioContext)({sampleRate:44100});}catch(e){return;}
+ gain=AC.createGain();gain.gain.value=$('vol').value/100*0.6;gain.connect(AC.destination);nextAudioT=AC.currentTime+0.05;
+ gb.onAudio=buf=>{if(!AC||paused)return;const n=buf.length/2;if(!n)return;
+  const ab=AC.createBuffer(2,n,44100),L=ab.getChannelData(0),R=ab.getChannelData(1);
+  for(let i=0;i<n;i++){L[i]=buf[i*2];R[i]=buf[i*2+1];}
+  const src=AC.createBufferSource();src.buffer=ab;src.connect(gain);
+  const t=Math.max(nextAudioT,AC.currentTime+0.02);src.start(t);nextAudioT=t+n/44100;
+  if(nextAudioT>AC.currentTime+0.5)nextAudioT=AC.currentTime+0.05;};}
+$('vol').addEventListener('input',()=>{if(gain)gain.gain.value=$('vol').value/100*0.6;});
+/* ---- save (SRAM) ---- */
+function saveSRAM(silent){if(!romKey||!gb.eram||!gb.eram.length)return;
+ if(lsSet('wfgbc:sav:'+romKey,b64enc(gb.eram))&&!silent)status('電池存檔已存入 localStorage（'+new Date().toLocaleTimeString()+'）');}
+function loadSRAM(){const s=lsGet('wfgbc:sav:'+romKey);if(!s||!gb.eram.length)return false;
+ try{const d=b64dec(s);gb.eram.set(d.subarray(0,Math.min(d.length,gb.eram.length)));return true;}catch(e){return false;}}
+window.addEventListener('beforeunload',()=>saveSRAM(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSRAM(true);});
+/* ---- cheats ---- */
+let cheatList=[];
+function applyCheats(){gb.cheats=cheatList.filter(c=>c.on).map(c=>c.parsed);
+ gb.ggPatch=new Map();for(const c of gb.cheats)if(c.type==='gg')gb.ggPatch.set(c.addr,c);}
+function renderCheats(){const ul=$('cheatList');ul.innerHTML='';
+ cheatList.forEach((c,i)=>{const li=document.createElement('li');
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=c.on;
+  cb.onchange=()=>{c.on=cb.checked;applyCheats();persistCheats();};
+  const code=document.createElement('code');code.textContent=c.code;
+  const del=document.createElement('button');del.textContent='✕';del.title='刪除';
+  del.onclick=()=>{cheatList.splice(i,1);applyCheats();persistCheats();renderCheats();};
+  li.append(cb,code,del);ul.appendChild(li);});}
+function persistCheats(){if(romKey)lsSet('wfgbc:cheats:'+romKey,JSON.stringify(cheatList.map(c=>({code:c.code,on:c.on}))));}
+function loadCheats(){cheatList=[];const s=romKey&&lsGet('wfgbc:cheats:'+romKey);
+ if(s){try{for(const c of JSON.parse(s)){const p=parseCheat(c.code);if(p)cheatList.push({code:c.code,on:c.on!==false,parsed:p});}}catch(e){}}
+ applyCheats();renderCheats();}
+function addCheat(){const v=$('cheatCode').value.trim();if(!v)return;
+ const p=parseCheat(v);if(!p){status('金手指格式不正確：GameShark 8 碼、Game Genie XXX-XXX-XXX（十六進位）或 C000=FF');return;}
+ cheatList.push({code:v.toUpperCase(),on:true,parsed:p});$('cheatCode').value='';
+ applyCheats();persistCheats();renderCheats();status('金手指已新增並啟用：'+v.toUpperCase());}
+$('addCheat').onclick=addCheat;
+$('cheatCode').addEventListener('keydown',e=>{if(e.key==='Enter')addCheat();e.stopPropagation();});
+/* ---- save-state slots ---- */
+function renderSlots(){const box=$('slots');box.innerHTML='';
+ for(let i=1;i<=3;i++){const row=document.createElement('div');row.className='slot';
+  const key=romKey?'wfgbc:state:'+romKey+':'+i:null;const has=key&&lsGet(key);
+  const lab=document.createElement('span');lab.textContent='即時存檔 '+i+(has?'（有存檔）':'（空）');
+  const bs=document.createElement('button');bs.className='act';bs.textContent='存檔';
+  bs.onclick=()=>{if(!romKey){status('請先載入遊戲');return;}
+   if(lsSet(key,gb.serialize())){saveSRAM(true);status('即時存檔 '+i+' 已存入 localStorage');renderSlots();}};
+  const bl=document.createElement('button');bl.className='act';bl.textContent='讀檔';bl.disabled=!has;
+  bl.onclick=()=>{const s=lsGet(key);if(!s)return;try{gb.deserialize(s);status('已讀取即時存檔 '+i);}catch(e){status('讀檔失敗：'+e.message);}};
+  const bd=document.createElement('button');bd.className='act';bd.textContent='刪除';bd.disabled=!has;
+  bd.onclick=()=>{localStorage.removeItem(key);renderSlots();status('即時存檔 '+i+' 已刪除');};
+  row.append(lab,bs,bl,bd);box.appendChild(row);}}
+/* ---- ROM loading incl. zip/gz ---- */
+async function inflate(bytes,format){const ds=new DecompressionStream(format);
+ const stream=new Blob([bytes]).stream().pipeThrough(ds);
+ return new Uint8Array(await new Response(stream).arrayBuffer());}
+async function unzipRom(bytes){const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-66000);i--)
+  if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+ if(eocd<0)throw new Error('不是有效的 ZIP 檔');
+ const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);const entries=[];
+ for(let n=0;n<count;n++){if(dv.getUint32(off,true)!==0x02014b50)break;
+  const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+  const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+  const lho=dv.getUint32(off+42,true);
+  const name=new TextDecoder().decode(bytes.subarray(off+46,off+46+nlen));
+  entries.push({name,method,csize,lho});off+=46+nlen+elen+clen;}
+ const roms=entries.filter(e=>/\.(gbc?|bin)$/i.test(e.name));
+ if(!roms.length)throw new Error('ZIP 內找不到 .gb / .gbc 遊戲檔');
+ const e=roms[0];const lnlen=dv.getUint16(e.lho+26,true),lelen=dv.getUint16(e.lho+28,true);
+ const start=e.lho+30+lnlen+lelen;const comp=bytes.subarray(start,start+e.csize);
+ if(e.method===0)return{name:e.name.split('/').pop(),bytes:comp.slice()};
+ if(e.method===8)return{name:e.name.split('/').pop(),bytes:await inflate(comp,'deflate-raw')};
+ throw new Error('ZIP 壓縮方式不支援（method '+e.method+'）');}
+async function extractRom(name,bytes){const lower=name.toLowerCase();
+ if(lower.endsWith('.zip')||(bytes[0]===0x50&&bytes[1]===0x4B))return unzipRom(bytes);
+ if(lower.endsWith('.gz')||(bytes[0]===0x1F&&bytes[1]===0x8B))
+  return{name:name.replace(/\.gz$/i,''),bytes:await inflate(bytes,'gzip')};
+ return{name,bytes};}
+function startRom(name,bytes){saveSRAM(true);ensureAudio();
+ if(bytes.length<0x150)throw new Error('檔案太小，不是 GB/GBC ROM');
+ const info=gb.loadROM(bytes);romName=name;romKey=hashBytes(bytes);
+ const hadSave=loadSRAM();loadCheats();renderSlots();
+ paused=false;$('pauseBtn').textContent='⏸ 暫停';$('powerLed').classList.add('on');$('lcdOff').style.display='none';
+ const mbcName={0:'ROM only',1:'MBC1',2:'MBC2',3:'MBC3',5:'MBC5'}[info.mbc]||('MBC'+info.mbc);
+ $('romInfo').innerHTML='遊戲：<b>'+name+'</b>（'+info.title+'）<br>類型：'+(info.cgb?'GBC 彩色':'GB（DMG）')+
+  '・'+mbcName+'・ROM '+(info.romSize/1024)+'KB・存檔 RAM '+(info.ramSize/1024)+'KB'+(info.hasBattery?'（電池）':'')+
+  '<br>'+(hadSave?'已從 localStorage 載入電池存檔。':'尚無電池存檔，遊玩後自動存入 localStorage。');
+ status('已載入 '+name+'，開始遊玩');running=true;lastT=performance.now();acc=0;
+ cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+async function loadFile(file){try{status('解壓／載入中：'+file.name);
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const rom=await extractRom(file.name,bytes);startRom(rom.name,rom.bytes);}
+ catch(e){status('載入失敗：'+e.message);}}
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value='';};
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)loadFile(f);});
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>e.preventDefault());
+$('demoBtn').onclick=()=>{try{startRom('WF_GBC_DEMO.gbc',b64dec(DEMO_B64));}catch(e){status('示範 ROM 載入失敗：'+e.message);}};
+$('pauseBtn').onclick=()=>{if(!running)return;paused=!paused;
+ $('pauseBtn').textContent=paused?'▶ 繼續':'⏸ 暫停';if(paused)saveSRAM(true);status(paused?'已暫停':'繼續遊玩');};
+$('resetBtn').onclick=()=>{if(!running)return;saveSRAM(true);const rom=gb.rom;gb.loadROM(rom);loadSRAM();applyCheats();paused=false;$('pauseBtn').textContent='⏸ 暫停';status('已重置');};
+$('fsBtn').onclick=()=>{const el=$('machineWrap');if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen();};
+function applyPal(v){if(!DMG_PALETTES[v])v='color';gb.dmgPalette=DMG_PALETTES[v];$('palSel').value=v;lsSet('wfgbc:pal',v);}
+$('palSel').onchange=e=>applyPal(e.target.value);
+applyPal(lsGet('wfgbc:pal')||'color');
+$('exportSav').onclick=()=>{if(!romKey||!gb.eram.length){status('目前遊戲沒有電池存檔 RAM');return;}
+ saveSRAM(true);const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([gb.eram],{type:'application/octet-stream'}));
+ a.download=romName.replace(/\.[^.]*$/,'')+'.sav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+$('importSavBtn').onclick=()=>$('savFile').click();
+$('savFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(!romKey){status('請先載入遊戲再匯入 .sav');return;}
+ const d=new Uint8Array(await f.arrayBuffer());gb.eram.set(d.subarray(0,Math.min(d.length,gb.eram.length)));
+ saveSRAM(true);status('已匯入 .sav 並存入 localStorage（建議重置遊戲生效）');};
+/* ---- main loop ---- */
+function loop(t){raf=requestAnimationFrame(loop);if(!running||paused){lastT=t;return;}
+ const speed=+$('speedSel').value;acc+=Math.min(t-lastT,100)*speed;lastT=t;
+ const frameMs=1000/59.7275;let n=0;
+ while(acc>=frameMs&&n<8){gb.runFrame();acc-=frameMs;n++;}
+ if(n){img.data.set(gb.fb);ctx.putImageData(img,0,0);}
+ saveTimer+=n;if(saveTimer>600){saveTimer=0;saveSRAM(true);}}
+/* ---- controls: touch/mouse ---- */
+document.querySelectorAll('[data-btn]').forEach(el=>{const name=el.dataset.btn;
+ const on=e=>{e.preventDefault();ensureAudio();gb.setButton(name,true);el.classList.add('down');};
+ const off=e=>{e.preventDefault();gb.setButton(name,false);el.classList.remove('down');};
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off);
+ el.addEventListener('contextmenu',e=>e.preventDefault());});
+/* ---- controls: keyboard ---- */
+const KEYMAP={ArrowRight:'right',ArrowLeft:'left',ArrowUp:'up',ArrowDown:'down',
+ KeyD:'right',KeyA:'left',KeyW:'up',KeyS:'down',KeyX:'a',KeyK:'a',KeyZ:'b',KeyJ:'b',
+ Enter:'start',ShiftLeft:'select',ShiftRight:'select'};
+window.addEventListener('keydown',e=>{const b=KEYMAP[e.code];if(!b)return;
+ if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+ e.preventDefault();if(!e.repeat){ensureAudio();gb.setButton(b,true);}});
+window.addEventListener('keyup',e=>{const b=KEYMAP[e.code];if(b)gb.setButton(b,false);});
+/* ---- shell colours ---- */
+const SHELLS={purple:['#7b5ea7','#5d4390','#9a7fc4'],teal:['#1f8a8a','#146666','#3fb3b3'],
+ berry:['#c2185b','#8e0f42','#e7548f'],kiwi:['#7cb342','#558b2f','#a5d66d'],
+ dandelion:['#f2b705','#c78f04','#ffd54d'],grape:['#5e35b1','#3f2380','#8467c7'],
+ clear:['#cfd8dc','#90a4ae','#eceff1']};
+document.querySelectorAll('.shellDot').forEach(d=>d.onclick=()=>{
+ document.querySelectorAll('.shellDot').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');
+ const s=SHELLS[d.dataset.shell],r=document.documentElement.style;
+ r.setProperty('--shell',s[0]);r.setProperty('--shell2',s[1]);r.setProperty('--shell3',s[2]);
+ lsSet('wfgbc:shell',d.dataset.shell);});
+const savedShell=lsGet('wfgbc:shell');
+if(savedShell&&SHELLS[savedShell])document.querySelector('[data-shell="'+savedShell+'"]').click();
+/* initial LCD off look */
+$('lcdOff').style.display='block';renderSlots();renderCheats();
+if(location.hash.includes('demo'))setTimeout(()=>$('demoBtn').click(),50);
+</script>
+</body></html>
