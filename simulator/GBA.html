@@ -1,0 +1,3852 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>GBA模擬器</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+    background:
+      radial-gradient(1100px 620px at 50% -8%,#33356e 0%,rgba(51,53,110,0) 60%),
+      radial-gradient(800px 500px at 88% 108%,#3d2a63 0%,rgba(61,42,99,0) 55%),
+      linear-gradient(180deg,#14142b,#0d0d1f 70%);
+    color:#ececf6;min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,textarea,select{font:inherit}
+  button{min-height:2.35rem;cursor:pointer}
+  .wrap{max-width:1520px;margin:0 auto;padding:10px clamp(6px,1.6vw,24px) 34px}
+  .topbar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:20px 0 2px;text-align:center}
+  .topbar h1{font-size:clamp(19px,2.6vw,27px);margin:0;font-weight:900;letter-spacing:.06em}
+  .topbar h1 .adv{color:#9aa0ff;letter-spacing:.22em;font-weight:700}
+  .topbar .sub{color:#a7a9c9;font-size:13px}
+  .status-pill{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+  .pill{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;
+    padding:5px 12px;font-size:12.5px;color:#cfd1ec;white-space:nowrap}
+  .pill b{color:#fff}
+  .pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:6px;vertical-align:1px}
+  .pill.on .dot{background:#43e07a;box-shadow:0 0 8px #43e07a}
+
+  /* ============ GBA 機身（container query units 等比縮放） ============ */
+  .stage{display:flex;justify-content:center;align-items:center}
+  /* 寬度係數 1.736 = 1/(機身高 .559 + L/R 肩鍵突出預留 .017)，避免肩鍵被畫面上緣切掉 */
+  .gba-wrap{container-type:inline-size;width:min(1480px,100%,calc((100dvh - 20px)*1.736));min-width:min(100%,300px)}
+  /* 手機橫屏：機身接近滿版（設定區在機身下方，往下滑使用） */
+  @media (orientation:landscape) and (max-height:600px){
+    .wrap{padding:6px max(6px,env(safe-area-inset-right,0px)) 28px max(6px,env(safe-area-inset-left,0px))}
+    .stage{min-height:calc(100dvh - 12px)}
+    .gba-wrap{width:min(100%,calc((100dvh - 12px)*1.736))}
+  }
+  /* 全螢幕：機身填滿畫面 */
+  .stage:fullscreen{background:linear-gradient(180deg,#14142b,#0d0d1f);width:100%;height:100%}
+  .stage:fullscreen .gba-wrap{width:min(100vw,calc(100dvh*1.736))}
+  /* 手機直屏強制橫屏：全屏提示，橫過來才遊玩 */
+  .rotate-overlay{display:none}
+  @media (orientation:portrait) and (max-width:600px) and (pointer:coarse){
+    body{overflow:hidden}
+    .rotate-overlay{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:20px;padding:32px;text-align:center;
+      background:radial-gradient(700px 460px at 50% 18%,#33356e 0%,rgba(51,53,110,0) 62%),
+        linear-gradient(180deg,#14142b,#0d0d1f 72%)}
+  }
+  .rotate-phone{width:54px;height:96px;border:4px solid #cfd1ec;border-radius:13px;position:relative;
+    animation:rotatePhone 1.9s ease-in-out infinite}
+  .rotate-phone::after{content:"";position:absolute;left:50%;bottom:7px;width:16px;height:4px;
+    border-radius:2px;background:#9aa0ff;transform:translateX(-50%)}
+  @keyframes rotatePhone{0%,28%{transform:rotate(0deg)}62%,100%{transform:rotate(90deg)}}
+  @media (prefers-reduced-motion:reduce){.rotate-phone{animation:none;transform:rotate(90deg)}}
+  .rotate-overlay h2{margin:0;font-size:24px;font-weight:900;letter-spacing:.08em}
+  .rotate-overlay p{margin:0;color:#a7a9c9;font-size:14.5px;line-height:1.8;max-width:320px}
+  .gba{
+    --body1:#6d71d6;--body2:#4c50b4;--body3:#3a3e94;--body-edge:#2c2f74;--grip:rgba(20,20,60,.22);
+    --label:rgba(235,236,255,.82);
+    position:relative;width:100cqw;height:55.9cqw;margin-top:1.7cqw;border-radius:4.6cqw 4.6cqw 7.5cqw 7.5cqw/5.2cqw 5.2cqw 9cqw 9cqw;
+    background:
+      radial-gradient(120cqw 60cqw at 50% -18cqw,rgba(255,255,255,.28),rgba(255,255,255,0) 55%),
+      linear-gradient(158deg,var(--body1) 0%,var(--body2) 46%,var(--body3) 100%);
+    box-shadow:
+      inset 0 .45cqw .7cqw rgba(255,255,255,.5),
+      inset 0 -1.1cqw 1.8cqw rgba(0,0,30,.45),
+      inset .8cqw 0 1.6cqw rgba(255,255,255,.14),
+      inset -.8cqw 0 1.6cqw rgba(0,0,30,.28),
+      0 2.2cqw 4.5cqw rgba(0,0,10,.55);
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
+    overflow:visible;
+  }
+  .gba[data-color="glacier"]{--body1:rgba(210,222,238,.92);--body2:rgba(168,184,208,.92);--body3:rgba(128,146,176,.95);--body-edge:#7d8dab;--grip:rgba(90,110,150,.18);--label:rgba(40,52,84,.8)}
+  .gba[data-color="white"]{--body1:#f4f4f6;--body2:#dcdce2;--body3:#b9b9c6;--body-edge:#9a9aab;--grip:rgba(120,120,150,.16);--label:rgba(70,70,95,.85)}
+  .gba[data-color="black"]{--body1:#3c3e48;--body2:#23242c;--body3:#14151b;--body-edge:#0b0b10;--grip:rgba(0,0,0,.35)}
+  .gba[data-color="fuchsia"]{--body1:#e56bb4;--body2:#c73d92;--body3:#9c2a72;--body-edge:#7c1f5a;--grip:rgba(90,0,60,.2)}
+  .gba[data-color="spice"]{--body1:#f59a4e;--body2:#e8730f;--body3:#c25408;--body-edge:#964006;--grip:rgba(120,50,0,.2)}
+  /* 兩側握把凹紋 */
+  .grip{position:absolute;top:15cqw;width:8cqw;height:29cqw;border-radius:4cqw;background:var(--grip);
+    box-shadow:inset .5cqw .5cqw 1cqw rgba(0,0,30,.25),inset -.4cqw -.4cqw .8cqw rgba(255,255,255,.14)}
+  .grip.l{left:1.1cqw}.grip.r{right:1.1cqw}
+  /* 卡帶槽（頂部中央） */
+  .cart-slot{position:absolute;top:-.55cqw;left:50%;transform:translateX(-50%);width:34cqw;height:1.7cqw;
+    background:linear-gradient(180deg,#17172b,#26264a);border-radius:.5cqw .5cqw 0 0;
+    box-shadow:inset 0 .5cqw .8cqw rgba(0,0,0,.8),0 .18cqw .3cqw rgba(255,255,255,.25)}
+  .cart-slot::after{content:"";position:absolute;inset:.45cqw 1.2cqw auto;height:.55cqw;border-radius:.3cqw;background:#0a0a18}
+  /* L / R 肩鍵 */
+  .shoulder{position:absolute;top:-1.55cqw;width:19cqw;height:3.4cqw;border:none;padding:0;min-height:0;
+    background:linear-gradient(180deg,#565a72,#33364a 70%,#262838);color:#d7d9ea;
+    font-size:1.75cqw;font-weight:800;letter-spacing:.3em;
+    box-shadow:inset 0 .35cqw .5cqw rgba(255,255,255,.45),inset 0 -.7cqw .9cqw rgba(0,0,0,.55),0 .5cqw .8cqw rgba(0,0,20,.4)}
+  .shoulder.l{left:2.2cqw;border-radius:3.4cqw 1.2cqw .6cqw .6cqw;text-align:left;padding-left:3.4cqw}
+  .shoulder.r{right:2.2cqw;border-radius:1.2cqw 3.4cqw .6cqw .6cqw;text-align:right;padding-right:3.4cqw}
+  .shoulder.pressed{transform:translateY(.32cqw);filter:brightness(.82)}
+  /* 螢幕黑邊框 */
+  .bezel{position:absolute;left:50%;top:4.6cqw;transform:translateX(-50%);width:49.5cqw;height:36.8cqw;
+    background:linear-gradient(165deg,#26282f,#101116 55%,#1a1b21);border-radius:2.4cqw;
+    box-shadow:inset 0 .3cqw .6cqw rgba(255,255,255,.28),inset 0 -0.5cqw 1cqw rgba(0,0,0,.8),0 .5cqw 1.2cqw rgba(0,0,25,.45)}
+  .screen{position:absolute;left:50%;top:1.8cqw;transform:translateX(-50%);width:42.6cqw;height:28.4cqw;
+    background:#000;border-radius:.55cqw;overflow:hidden;box-shadow:inset 0 0 0 .22cqw #050506,0 0 0 .18cqw rgba(255,255,255,.07)}
+  .screen canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#000}
+  .screen .glare{position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.03) 32%,rgba(255,255,255,0) 55%)}
+  .screen .lcd{position:absolute;inset:0;pointer-events:none;opacity:.16;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.55) 0 1px,transparent 1px 3px)}
+  .bezel .logo{position:absolute;left:0;right:0;bottom:1.15cqw;text-align:center;color:#d9dae4;
+    font-family:"Arial Black",Arial,Helvetica,sans-serif;font-style:italic;font-size:2.55cqw;letter-spacing:.04em;
+    text-shadow:0 .14cqw .2cqw rgba(0,0,0,.7)}
+  .bezel .logo .adv{font-style:normal;font-weight:400;letter-spacing:.34em;font-size:2.25cqw;color:#b9bbca;margin-left:.7cqw}
+  .bezel .logo .tm{font-size:1cqw;vertical-align:super;font-style:normal}
+  /* POWER 燈 */
+  .power{position:absolute;right:19.6cqw;top:10.5cqw;width:5.4cqw;text-align:center;color:var(--label);
+    font-size:1.15cqw;font-weight:700;letter-spacing:.18em;text-shadow:0 .12cqw .15cqw rgba(0,0,30,.5)}
+  .power .led{display:block;width:1.15cqw;height:1.15cqw;border-radius:50%;margin:0 auto .55cqw;
+    background:#3a3d55;box-shadow:inset 0 .2cqw .3cqw rgba(0,0,0,.6)}
+  .power.on .led{background:#37e06f;box-shadow:0 0 1.1cqw #37e06f,inset 0 -.2cqw .3cqw rgba(0,90,30,.7)}
+  .power.paused .led{background:#ffb02e;box-shadow:0 0 1.1cqw #ffb02e}
+  /* 十字鍵 */
+  .dpad-zone{position:absolute;left:4.2cqw;top:19.5cqw;width:19cqw;height:19cqw;border-radius:50%;
+    background:radial-gradient(circle,rgba(0,0,40,.16) 58%,rgba(255,255,255,.06) 72%,rgba(0,0,40,.12) 100%);
+    box-shadow:inset 0 .5cqw 1cqw rgba(0,0,30,.3),inset 0 -.4cqw .8cqw rgba(255,255,255,.16)}
+  .dpad{position:absolute;left:50%;top:50%;width:15.6cqw;height:15.6cqw;transform:translate(-50%,-50%);
+    background:linear-gradient(150deg,#4a4c5c,#262833 55%,#171922);
+    clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%);
+    filter:drop-shadow(0 .55cqw .55cqw rgba(0,0,25,.55))}
+  .dpad::after{content:"";position:absolute;left:50%;top:50%;width:3.4cqw;height:3.4cqw;transform:translate(-50%,-50%);
+    border-radius:50%;background:radial-gradient(circle at 38% 34%,#3d3f4e,#1c1e28 72%);
+    box-shadow:inset 0 .3cqw .5cqw rgba(0,0,0,.7),inset 0 -.25cqw .4cqw rgba(255,255,255,.18)}
+  .dpad .arm{position:absolute;background:rgba(255,255,255,.10);border-radius:.4cqw}
+  .dpad .arm.u{left:43%;top:4%;width:14%;height:26%}
+  .dpad .arm.d{left:43%;bottom:4%;width:14%;height:26%}
+  .dpad .arm.l{left:4%;top:43%;width:26%;height:14%}
+  .dpad .arm.r{right:4%;top:43%;width:26%;height:14%}
+  .dpad[data-dir~="up"] .arm.u,.dpad[data-dir~="down"] .arm.d,
+  .dpad[data-dir~="left"] .arm.l,.dpad[data-dir~="right"] .arm.r{background:rgba(255,255,255,.34)}
+  /* A / B */
+  .ab-zone{position:absolute;right:2.6cqw;top:19cqw;width:22cqw;height:19cqw}
+  .ab{position:absolute;width:7.4cqw;height:7.4cqw;border-radius:50%;border:none;padding:0;min-height:0;
+    background:radial-gradient(circle at 36% 30%,#5b5e70,#2c2e3c 58%,#191b25);
+    color:#c9cbd9;font-size:2.9cqw;font-weight:800;font-family:Arial,Helvetica,sans-serif;
+    box-shadow:0 .65cqw .9cqw rgba(0,0,25,.55),inset 0 .45cqw .7cqw rgba(255,255,255,.35),inset 0 -.8cqw 1cqw rgba(0,0,0,.6);
+    text-shadow:0 .15cqw .2cqw rgba(0,0,0,.8)}
+  .ab.a{right:.4cqw;top:1.2cqw}
+  .ab.b{left:.6cqw;top:7.4cqw}
+  .ab.pressed{transform:translateY(.4cqw);filter:brightness(.8);box-shadow:0 .2cqw .4cqw rgba(0,0,25,.55),inset 0 .3cqw .6cqw rgba(0,0,0,.7)}
+  .ab-label{position:absolute;color:var(--label);font-size:1.5cqw;font-weight:700;letter-spacing:.1em;
+    text-shadow:0 .12cqw .15cqw rgba(0,0,30,.5)}
+  /* SELECT / START */
+  .pillbtn{position:absolute;width:8.6cqw;height:2.5cqw;border:none;padding:0;min-height:0;border-radius:1.4cqw;
+    background:linear-gradient(180deg,#55576a,#2a2c3a 65%,#1b1d28);transform:rotate(-22deg);
+    box-shadow:0 .45cqw .7cqw rgba(0,0,25,.5),inset 0 .3cqw .45cqw rgba(255,255,255,.35),inset 0 -.5cqw .7cqw rgba(0,0,0,.6)}
+  .pillbtn.pressed{filter:brightness(.78)}
+  .pillbtn.select{left:11.5cqw;bottom:7.6cqw}
+  .pillbtn.start{right:14.6cqw;bottom:7.6cqw}
+  .pill-label{position:absolute;color:var(--label);font-size:1.3cqw;font-weight:700;letter-spacing:.24em;
+    text-shadow:0 .12cqw .15cqw rgba(0,0,30,.5)}
+  .pill-label.select{left:11.9cqw;bottom:4.7cqw}
+  .pill-label.start{right:15.5cqw;bottom:4.7cqw}
+  /* 喇叭孔 */
+  .speaker{position:absolute;right:2.4cqw;bottom:1.8cqw;width:9.5cqw;height:7.5cqw;transform:rotate(-38deg);
+    background:repeating-linear-gradient(90deg,rgba(8,8,28,.72) 0 .85cqw,rgba(255,255,255,.13) .85cqw 1.05cqw,transparent 1.05cqw 2.05cqw);
+    border-radius:1cqw;opacity:.85;
+    -webkit-mask-image:radial-gradient(ellipse 90% 90% at 50% 50%,#000 55%,transparent 98%);
+            mask-image:radial-gradient(ellipse 90% 90% at 50% 50%,#000 55%,transparent 98%)}
+  /* 音量槽 / 底部細節 */
+  .volume{position:absolute;left:9cqw;bottom:-.5cqw;width:9cqw;height:1.5cqw;border-radius:0 0 .6cqw .6cqw;
+    background:repeating-linear-gradient(90deg,#22243a 0 .7cqw,#4a4e6e .7cqw 1.05cqw);
+    box-shadow:inset 0 .4cqw .6cqw rgba(0,0,0,.7)}
+  .vol-label{position:absolute;left:9.4cqw;bottom:1.6cqw;color:var(--label);font-size:1.05cqw;letter-spacing:.2em;font-weight:700}
+  .phones{position:absolute;left:24cqw;bottom:1.4cqw;color:var(--label);font-size:1.05cqw;letter-spacing:.16em;font-weight:700}
+  .drop-hint{position:absolute;inset:0;border-radius:inherit;display:none;align-items:center;justify-content:center;
+    background:rgba(16,16,48,.72);color:#fff;font-size:3cqw;font-weight:900;letter-spacing:.14em;z-index:5;
+    border:.5cqw dashed rgba(255,255,255,.75)}
+  .gba.dragover .drop-hint{display:flex}
+
+  /* ============ 工具列與面板 ============ */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px 0 4px}
+  .tbtn{background:linear-gradient(180deg,#3b3e78,#2a2c5c);color:#fff;border:1px solid rgba(255,255,255,.22);
+    border-radius:12px;padding:9px 16px;font-weight:800;font-size:14.5px;box-shadow:0 4px 14px rgba(0,0,20,.4)}
+  .tbtn:active{transform:translateY(1px)}
+  .tbtn.primary{background:linear-gradient(180deg,#6a5cff,#4a38d8)}
+  .tbtn.warn{background:linear-gradient(180deg,#7a3b4e,#5c2a3c)}
+  .tbtn[aria-pressed="true"]{background:linear-gradient(180deg,#1f9d63,#157347)}
+  .colors{display:flex;gap:7px;align-items:center;justify-content:center;margin:10px 0 2px;font-size:12.5px;color:#a7a9c9}
+  .swatch{width:26px;height:26px;min-height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);padding:0}
+  .swatch[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px #8f96ff}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .panel{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:16px 18px}
+  .panel h2{margin:0 0 4px;font-size:17px;letter-spacing:.05em}
+  .panel .desc{color:#a7a9c9;font-size:13px;line-height:1.65;margin:0 0 12px}
+  .panel code{background:rgba(0,0,0,.4);padding:1px 6px;border-radius:6px;font-size:12.5px;color:#c9cdff}
+  .field{width:100%;background:rgba(0,0,10,.45);border:1px solid rgba(255,255,255,.2);border-radius:10px;
+    color:#fff;padding:10px 12px;font-size:14.5px;margin-bottom:9px}
+  textarea.field{font-family:ui-monospace,Menlo,Consolas,monospace;min-height:74px;resize:vertical;text-transform:uppercase}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .sbtn{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:10px;
+    padding:8px 14px;font-weight:700;font-size:13.5px}
+  .sbtn:active{transform:translateY(1px)}
+  .sbtn.danger{background:rgba(200,50,70,.25)}
+  .cheat-item{display:flex;gap:10px;align-items:center;background:rgba(0,0,10,.35);border:1px solid rgba(255,255,255,.12);
+    border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .cheat-item .meta{flex:1;min-width:0}
+  .cheat-item .name{font-weight:800;font-size:14.5px;word-break:break-all}
+  .cheat-item .codes{color:#9fa2c8;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;line-height:1.5}
+  .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 4px;font-size:13px;color:#cfd1ec}
+  .switch input{width:20px;height:20px;accent-color:#37e06f;cursor:pointer}
+  .empty{color:#8b8eb8;font-size:13.5px;text-align:center;padding:14px 0;border:1px dashed rgba(255,255,255,.18);border-radius:12px}
+  .slot{display:flex;gap:8px;align-items:center;background:rgba(0,0,10,.35);border:1px solid rgba(255,255,255,.12);
+    border-radius:12px;padding:10px 12px;margin-bottom:8px;flex-wrap:wrap}
+  .slot .meta{flex:1;min-width:120px}
+  .slot .name{font-weight:800;font-size:14.5px}
+  .slot .time{color:#9fa2c8;font-size:12px}
+  table.keys{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.keys td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.09);color:#cfd1ec}
+  table.keys td:first-child{color:#fff;font-weight:700;white-space:nowrap;width:44%}
+  .note{font-size:13px;line-height:1.75;color:#b9bbd9}
+  .note b{color:#fff}
+  .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(20px);background:#1d1f42;border:1px solid rgba(255,255,255,.3);color:#fff;
+    border-radius:12px;padding:11px 18px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:50;
+    max-width:min(92vw,560px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media (max-width:560px){
+    .topbar .sub{display:none}
+    .status-pill{margin-left:0}
+    .tbtn{padding:9px 12px;font-size:13.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage">
+    <div class="gba-wrap">
+      <div class="gba" id="gbaBody" data-color="indigo" aria-label="Game Boy Advance 主機">
+        <div class="cart-slot" aria-hidden="true"></div>
+        <button class="shoulder l" data-key="l" aria-label="L 鍵">L</button>
+        <button class="shoulder r" data-key="r" aria-label="R 鍵">R</button>
+        <div class="grip l" aria-hidden="true"></div>
+        <div class="grip r" aria-hidden="true"></div>
+
+        <div class="bezel">
+          <div class="screen">
+            <canvas id="lcd" width="240" height="160" aria-label="GBA 螢幕"></canvas>
+            <div class="lcd" aria-hidden="true"></div>
+            <div class="glare" aria-hidden="true"></div>
+          </div>
+          <div class="logo">GAME BOY<span class="adv">ADVANCE</span><span class="tm">™</span></div>
+        </div>
+
+        <div class="power" id="powerLed"><span class="led"></span>POWER</div>
+
+        <div class="dpad-zone" id="dpadZone" role="group" aria-label="十字鍵">
+          <div class="dpad" id="dpad" data-dir="">
+            <span class="arm u"></span><span class="arm d"></span><span class="arm l"></span><span class="arm r"></span>
+          </div>
+        </div>
+
+        <div class="ab-zone">
+          <button class="ab b" data-key="b" aria-label="B 鍵">B</button>
+          <button class="ab a" data-key="a" aria-label="A 鍵">A</button>
+        </div>
+
+        <button class="pillbtn select" data-key="select" aria-label="SELECT 鍵"></button>
+        <div class="pill-label select">SELECT</div>
+        <button class="pillbtn start" data-key="start" aria-label="START 鍵"></button>
+        <div class="pill-label start">START</div>
+
+        <div class="vol-label">VOLUME</div>
+        <div class="volume" aria-hidden="true"></div>
+        <div class="phones">🎧 PHONES</div>
+        <div class="speaker" aria-hidden="true"></div>
+        <div class="drop-hint">放開以載入遊戲</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <h1>GAME BOY <span class="adv">ADVANCE</span> 模擬器</h1>
+    <span class="sub">自寫 ARM7TDMI 核心 · 單檔離線可玩</span>
+    <div class="status-pill">
+      <span class="pill" id="pillPower"><span class="dot"></span><b id="pillState">未開機</b></span>
+      <span class="pill" id="pillGame">尚未載入遊戲</span>
+      <span class="pill" id="pillFps">-- FPS</span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tbtn primary" id="btnLoad">📂 載入遊戲（.gba / .zip）</button>
+    <button class="tbtn" id="btnDemo">▶ 內建示範 ROM</button>
+    <button class="tbtn" id="btnPause" aria-pressed="false">⏸ 暫停</button>
+    <button class="tbtn" id="btnReset">↺ 重置</button>
+    <button class="tbtn" id="btnSpeed">速度 ×1</button>
+    <button class="tbtn" id="btnSound" aria-pressed="false">🔇 音效</button>
+    <button class="tbtn" id="btnFull">⛶ 全螢幕</button>
+    <input type="file" id="fileRom" style="display:none" accept=".gba,.agb,.zip,application/zip">
+  </div>
+
+  <div class="colors" role="group" aria-label="機身顏色">
+    <span>機身顏色</span>
+    <button class="swatch" data-color="indigo" style="background:#4c50b4" aria-label="靛紫" aria-pressed="true"></button>
+    <button class="swatch" data-color="glacier" style="background:#aebdd2" aria-label="冰川透" aria-pressed="false"></button>
+    <button class="swatch" data-color="white" style="background:#e8e8ee" aria-label="北極白" aria-pressed="false"></button>
+    <button class="swatch" data-color="black" style="background:#23242c" aria-label="黑" aria-pressed="false"></button>
+    <button class="swatch" data-color="fuchsia" style="background:#c73d92" aria-label="紫紅" aria-pressed="false"></button>
+    <button class="swatch" data-color="spice" style="background:#e8730f" aria-label="香料橘" aria-pressed="false"></button>
+  </div>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="cheatTitle">
+      <h2 id="cheatTitle">🕹 金手指</h2>
+      <p class="desc">
+        支援 <b>CodeBreaker</b>：<code>8XXXXXXX YYYY</code>（16 位元）、<code>3XXXXXXX YY</code>（8 位元）、
+        <code>7XXXXXXX YYYY</code>（條件：等於才執行下一行）；以及原始位址
+        <code>02000000:FFFF</code> / <code>02000000=FFFF</code>（值 2 碼=8 位元、4 碼=16 位元、8 碼=32 位元）。
+        每幀自動套用，依遊戲代碼存入 localStorage。<br>
+        ⚠️ 加密的 GameShark / Action Replay v3 代碼（16 碼連寫）<b>不支援</b>，請改用 CodeBreaker 或原始位址格式。
+      </p>
+      <input class="field" id="cheatName" placeholder="金手指名稱（例如：金錢不減）" maxlength="60">
+      <textarea class="field" id="cheatCode" placeholder="每行一條代碼，例如：&#10;82025BC8 03E7&#10;02000100:270F" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="sbtn" id="btnAddCheat">＋ 新增金手指</button>
+        <span class="desc" style="margin:0" id="cheatGameLabel">目前遊戲：—</span>
+      </div>
+      <div style="height:12px"></div>
+      <div id="cheatList"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="saveTitle">
+      <h2 id="saveTitle">💾 存檔（localStorage）</h2>
+      <p class="desc" id="saveInfo">
+        電池存檔（SRAM / Flash / EEPROM 依 ROM 偵測）會自動寫入 localStorage，載入同一款遊戲自動接續。
+        即時存檔為整機快照，共 3 槽。
+      </p>
+      <div id="slotList"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="sbtn" id="btnExportSav">⬇ 匯出 .sav</button>
+        <button class="sbtn" id="btnImportSav">⬆ 匯入 .sav</button>
+        <button class="sbtn danger" id="btnClearSave">清除電池存檔</button>
+        <input type="file" id="fileSav" style="display:none" accept=".sav,.srm">
+      </div>
+      <p class="desc" style="margin-top:12px" id="saveTypeLabel">存檔類型：—</p>
+    </section>
+
+    <section class="panel" aria-labelledby="keyTitle">
+      <h2 id="keyTitle">⌨️ 操作方式</h2>
+      <table class="keys">
+        <tr><td>方向鍵 / WASD</td><td>十字鍵（支援斜向）</td></tr>
+        <tr><td>X 或 K</td><td>A 鍵</td></tr>
+        <tr><td>Z 或 J</td><td>B 鍵</td></tr>
+        <tr><td>Q / E</td><td>L / R 肩鍵</td></tr>
+        <tr><td>Enter</td><td>START</td></tr>
+        <tr><td>Shift</td><td>SELECT</td></tr>
+        <tr><td>P</td><td>暫停 / 繼續</td></tr>
+      </table>
+      <p class="desc" style="margin-top:10px">手機強制橫屏遊玩（直屏會提示旋轉），橫屏後機身接近滿版；直接觸控機身按鈕，支援多點觸控（例如邊走邊按 A）。載入、金手指、存檔等設定都在機身下方，往下滑即可。遊戲檔案也可直接拖放到機身上載入。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="aboutTitle">
+      <h2 id="aboutTitle">ℹ️ 相容性說明</h2>
+      <p class="note">
+        本模擬器為<b>自行實作</b>的 ARM7TDMI 核心（ARM + Thumb 指令集、PPU Mode 0–5、DMA、計時器、中斷、BIOS HLE），
+        不使用任何外部函式庫，離線可玩。<br>
+        誠實揭露：DirectSound 取樣音效（FIFO A/B 立體聲輸出）、PSG 方波／波形／噪音、視窗／混色與馬賽克已實作，精確時序為<b>近似實作</b>，
+        個別遊戲可能出現畫面、聲音不完整或無法遊玩的情況，<b>不保證 100% 相容</b>。<br>
+        請只載入你<b>合法擁有的遊戲備份</b>。存檔與金手指都只存在這台裝置的瀏覽器 localStorage，清除瀏覽器資料會一併消失，重要存檔請匯出 .sav 備份。
+      </p>
+    </section>
+  </div>
+</div>
+<div class="rotate-overlay" role="alert">
+  <div class="rotate-phone" aria-hidden="true"></div>
+  <h2>請將手機橫過來遊玩</h2>
+  <p>GBA 模擬器強制橫屏：橫屏後機身會放大到接近滿版。載入遊戲、金手指、存檔等設定都在機身下方，往下滑即可使用。</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/* ================================================================
+   WF GBA Core — 自行實作 ARM7TDMI / PPU / DMA / Timer / BIOS HLE
+   無外部函式庫。近似項目：精確時序（DirectSound/PSG/視窗/混色/馬賽克已實作）。
+   ================================================================ */
+const KEY_BITS={a:0,b:1,select:2,start:3,right:4,left:5,up:6,down:7,r:8,l:9};
+function b64encode(u8){let s="";const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s);}
+function b64decode(str){const bin=atob(str);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return u8;}
+function fnvHash(u8){let h=0x811c9dc5;for(let i=0;i<u8.length;i+=97){h^=u8[i];h=Math.imul(h,0x01000193);}return (h>>>0).toString(16);}
+
+/* ---------- 金手指解析 ---------- */
+function parseCheatLines(text){
+  const ops=[];const errors=[];
+  const lines=String(text||"").split(/\r?\n/);
+  for(const rawLine of lines){
+    const line=rawLine.trim().toUpperCase();
+    if(!line||line.startsWith("#")||line.startsWith("//"))continue;
+    let m;
+    // 原始位址 02000000:FFFF / 02000000=FFFF / 02000000 FFFF
+    if(m=line.match(/^(0[0-9A-F]{7})\s*[:= ]\s*([0-9A-F]{2}|[0-9A-F]{4}|[0-9A-F]{8})$/)){
+      const addr=parseInt(m[1],16)>>>0,val=parseInt(m[2],16)>>>0;
+      ops.push({kind:"write",addr,val,size:m[2].length/2});continue;
+    }
+    const compact=line.replace(/[\s:=-]/g,"");
+    if(/^[0-9A-F]{16}$/.test(compact)||/^[0-9A-F]{32}$/.test(compact)){
+      errors.push("加密 GameShark/Action Replay v3 代碼不支援："+rawLine.trim());continue;
+    }
+    // CodeBreaker 8XXXXXXX YYYY（16位元）
+    if(m=compact.match(/^8([0-9A-F]{7})([0-9A-F]{4})$/)){
+      ops.push({kind:"write",addr:parseInt(m[1],16)>>>0,val:parseInt(m[2],16),size:2});continue;
+    }
+    // CodeBreaker 3XXXXXXX YY（8位元）
+    if(m=compact.match(/^3([0-9A-F]{7})([0-9A-F]{2})$/)){
+      ops.push({kind:"write",addr:parseInt(m[1],16)>>>0,val:parseInt(m[2],16),size:1});continue;
+    }
+    // CodeBreaker 7XXXXXXX YYYY（條件：16位元等於 YYYY 才執行下一條）
+    if(m=compact.match(/^7([0-9A-F]{7})([0-9A-F]{4})$/)){
+      ops.push({kind:"condEq",addr:parseInt(m[1],16)>>>0,val:parseInt(m[2],16)});continue;
+    }
+    // CodeBreaker DXXXXXXX YYYY（條件：16位元不等於 YYYY 才執行下一條）
+    if(m=compact.match(/^D([0-9A-F]{7})([0-9A-F]{4})$/)){
+      ops.push({kind:"condNe",addr:parseInt(m[1],16)>>>0,val:parseInt(m[2],16)});continue;
+    }
+    errors.push("無法辨識的代碼："+rawLine.trim());
+  }
+  return {ops,errors};
+}
+
+class GBA{
+  constructor(){
+    this.ewram=new Uint8Array(0x40000);
+    this.iwram=new Uint8Array(0x8000);
+    this.palette=new Uint8Array(0x400);
+    this.vram=new Uint8Array(0x18000);
+    this.oam=new Uint8Array(0x400);
+    this.io=new Uint8Array(0x400);
+    this.rom=new Uint8Array(0);
+    this.romMask=0;
+    this.saveRam=new Uint8Array(0x8000);
+    this.saveType="SRAM";this.saveSize=0x8000;this.saveDirty=false;
+    this.frame=new Uint8ClampedArray(240*160*4);
+    this.keys=0; // pressed mask, bit=KEY_BITS
+    this.running=false;this.paused=false;
+    this.gameTitle="";this.gameCode="";this.makerCode="";this.romName="";
+    this.cheatOps=[];
+    this.fifoA=[];this.fifoB=[];
+    this.dsOut=[];this.dsRate=32768;this.dsLastA=0;this.dsLastB=0;this.dsAgeA=1e9;this.dsAgeB=1e9;
+    this._initPsg();
+    this._initCpuState();
+    this._initPpuBuffers();
+  }
+  _initCpuState(){
+    this.r=new Int32Array(16);
+    this.pc=0x08000000;this.curAddr=this.pc;
+    this.cpsr=0x1F; // SYS mode, ARM, IRQ/FIQ enabled
+    this.spsr={0x11:0,0x12:0,0x13:0,0x17:0,0x1B:0};
+    this.bankUsr=new Int32Array(7);   // r8-r14 (usr/sys)
+    this.bankFiq=new Int32Array(7);   // r8-r14
+    this.bankSP={0x12:0,0x13:0,0x17:0,0x1B:0};
+    this.bankLR={0x12:0,0x13:0,0x17:0,0x1B:0};
+    this.halted=false;this.stopped=false;this.waitMask=0;this.waitSwiAddr=0;this.irqDepth=0;
+    this.thumbNext=null; // BL prefix state {lr}
+    this.irqThumbStack=[]; // IRQ 打斷 BL 兩段之間時保存 thumbNext（巢狀 IRQ 用堆疊）
+    this.cycleInLine=0;this.scanline=0;this.frameCount=0;this.lineRendered=false;
+    this.timerCounter=[0,0,0,0];this.timerAcc=[0,0,0,0];
+    this.dmaStall=0;
+    // DMA 內部暫存器（實機行為）：enable 0→1 時才從 SAD/DAD/CNT_L 載入，
+    // 傳輸中推進的是內部值，不回寫 SAD/DAD；遊戲在啟用期間改寫
+    // SAD/DAD/CNT_L 不影響進行中的 repeat 通道，直到重新啟用。
+    this.dmaInt=[0,1,2,3].map(()=>({src:0,dst:0,count:0,loaded:false}));
+    this.bg2xInt=0;this.bg2yInt=0;this.bg3xInt=0;this.bg3yInt=0;
+    this.flashState=0;this.flashBank=0;this.flashIdMode=false;this.flashEraseArm=false;
+    this.gpioData=0;this.gpioDir=0;this.gpioCtrl=0;
+    this.rtcState="idle";this.rtcShift=0;this.rtcBits=0;this.rtcCmd=0;
+    this.rtcBytes=[];this.rtcExpect=0;this.rtcReadBytes=null;this.rtcByteIndex=0;this.rtcSioOut=1;
+    if(this.rtcStatus===undefined){this.rtcStatus=0x40;this.rtcOffsetMs=0;} // RTC 電池供電，reset 不清除
+    this.eepromReset();
+  }
+  _initPpuBuffers(){
+    // 每層掃描線緩衝：color(15bit) + valid
+    this.layerColor=[];this.layerValid=[];
+    for(let i=0;i<5;i++){this.layerColor.push(new Uint16Array(240));this.layerValid.push(new Uint8Array(240));}
+    this.objColor=new Uint16Array(240);this.objValid=new Uint8Array(240);
+    this.objPrio=new Uint8Array(240);this.objSemi=new Uint8Array(240);this.objWin=new Uint8Array(240);
+  }
+  _initPsg(){
+    const mk=()=>({on:false,vol:0,envTimer:0,len:0,lenEn:false,freq:0,
+      sweepTimer:0,shadowFreq:0,sweepNeg:false,phase:0,lfsr:0x7FFF,noiseLp:0});
+    this.psg={ch1:mk(),ch2:mk(),ch3:mk(),ch4:mk()};
+    this.psgSeq=0;this.psgCycles=0;this.dsCycles=0;
+    this.dsLastA=0;this.dsLastB=0;
+  }
+  eepromReset(){
+    this.eeState="idle";this.eeBits=[];this.eeAddr=0;this.eeAddrBits=14;
+    this.eeReadData=null;this.eeReadPos=0;this.eeWriteData=[];
+  }
+  /* ---------- ROM 載入 ---------- */
+  loadROM(bytes,name){
+    if(!bytes||bytes.length<0xC0)throw new Error("檔案太小，不是有效的 GBA ROM");
+    let size=0x8000;while(size<bytes.length)size<<=1;
+    this.rom=new Uint8Array(size);this.rom.set(bytes);
+    this.romMask=size-1;
+    this.romName=name||"";
+    const dec=a=>{let s="";for(const c of a){if(c===0)break;s+=String.fromCharCode(c);}return s.trim();};
+    this.gameTitle=dec(bytes.subarray(0xA0,0xAC))||"(無標題)";
+    this.gameCode=dec(bytes.subarray(0xAC,0xB0))||("ROM"+fnvHash(bytes).slice(0,4).toUpperCase());
+    this.makerCode=dec(bytes.subarray(0xB0,0xB2));
+    this.headerOk=bytes[0xB2]===0x96;
+    this.detectSaveType(bytes);
+    this.reset();
+    this.running=true;
+    return {title:this.gameTitle,code:this.gameCode,maker:this.makerCode,saveType:this.saveType,saveSize:this.saveSize,headerOk:this.headerOk};
+  }
+  detectSaveType(bytes){
+    // 逐 byte 掃描存檔類型字串（不限 ROM 大小；舊版只掃前 4MB，
+    // 字串落在 4MB 之後的遊戲會被誤判為 SRAM 而存檔全毀）
+    const pats=["FLASH1M_V","FLASH512_V","FLASH_V","EEPROM_V","SRAM_F_V","SRAM_V"];
+    const found=new Set();
+    for(let i=0;i<bytes.length;i++){
+      const c=bytes[i];
+      if(c!==0x46&&c!==0x45&&c!==0x53)continue; // 'F'/'E'/'S'
+      for(const pat of pats){
+        if(found.has(pat)||i+pat.length>bytes.length)continue;
+        let ok=true;
+        for(let j=1;j<pat.length;j++)if(bytes[i+j]!==pat.charCodeAt(j)){ok=false;break;}
+        if(ok)found.add(pat);
+      }
+      if(found.has("FLASH1M_V"))break; // 最高優先，找到即可停
+    }
+    const has=t=>found.has(t);
+    if(has("FLASH1M_V")){this.saveType="FLASH128";this.saveSize=0x20000;}
+    else if(has("FLASH512_V")||has("FLASH_V")){this.saveType="FLASH64";this.saveSize=0x10000;}
+    else if(has("EEPROM_V")){this.saveType="EEPROM";this.saveSize=0x2000;}
+    else if(has("SRAM_F_V")||has("SRAM_V")){this.saveType="SRAM";this.saveSize=0x8000;}
+    else{this.saveType="SRAM";this.saveSize=0x8000;}
+    if(!this.saveRam||this.saveRam.length!==this.saveSize){
+      this.saveRam=new Uint8Array(this.saveSize);
+      this.saveRam.fill(this.saveType.startsWith("FLASH")?0xFF:0x00);
+    }
+    this.saveDirty=false;
+  }
+  setBatterySave(u8){
+    if(!u8)return;
+    if(u8.length===512&&this.saveType==="EEPROM"){this.eeAddrBits=6;}
+    const n=Math.min(u8.length,this.saveSize);
+    // Flash 空白為 0xFF，其餘 0x00；先填底再覆蓋
+    this.saveRam.fill(this.saveType.startsWith("FLASH")?0xFF:0x00);
+    this.saveRam.set(u8.subarray(0,n));
+    this.saveDirty=false;
+  }
+  getBatterySave(){
+    // 512B EEPROM 已由 DMA 長度推斷時匯出正確大小（.sav 相容其他模擬器）
+    if(this.saveType==="EEPROM"&&this.eeAddrBits===6)return this.saveRam.slice(0,512);
+    return this.saveRam.slice();
+  }
+  reset(){
+    this.ewram.fill(0);this.iwram.fill(0);this.palette.fill(0);
+    this.vram.fill(0);this.oam.fill(0);this.io.fill(0);
+    this.frame.fill(0);
+    for(let i=3;i<this.frame.length;i+=4)this.frame[i]=255;
+    this.fifoA=[];this.fifoB=[];this.dsOut=[];this.dsRate=32768;this.dsAgeA=1e9;this.dsAgeB=1e9;
+    this.dsLastA=0;this.dsLastB=0;this._initPsg();this.lineRendered=false;
+    this._initCpuState();
+    // BIOS 開機後的暫存器狀態（HLE：直接跳到 ROM 入口）
+    this.r[13]=0x03007F00;           // SYS/USR SP
+    this.bankSP[0x12]=0x03007FA0;    // IRQ SP
+    this.bankSP[0x13]=0x03007FE0;    // SVC SP
+    this.bankUsr[5]=0x03007F00;
+    this.pc=0x08000000;
+    // IO 初始值
+    this.ioWrite16(0x000,0x0080);    // DISPCNT forced blank（遊戲會自行開啟）
+    this.io[0x130]=0xFF;this.io[0x131]=0x03; // KEYINPUT 全放開
+    this.io[0x300]=1;                // POSTFLG
+    this.ioWrite16(0x088,0x0200);    // SOUNDBIAS
+    // Affine BG 參數預設單位矩陣（實機開機值 PA/PD=0x0100）
+    this.ioSet16(0x020,0x0100);this.ioSet16(0x026,0x0100);
+    this.ioSet16(0x030,0x0100);this.ioSet16(0x036,0x0100);
+    this.paused=false;
+  }
+  setKey(name,down){
+    const bit=KEY_BITS[name];if(bit===undefined)return;
+    if(down)this.keys|=(1<<bit);else this.keys&=~(1<<bit);
+  }
+  /* ---------- 記憶體匯流排 ---------- */
+  vramOffset(addr){let o=addr&0x1FFFF;if(o>=0x18000)o-=0x8000;return o;}
+  /* ---------- GPIO / RTC (S-3511) ----------
+     080000C4 Data（bit0 SCK、bit1 SIO、bit2 CS）、C6 Direction、C8 Control。
+     寶可夢等遊戲靠它讀時鐘；缺了會報電池乾了/時間事件全停。
+     協定：CS 拉高開始，SCK 上升沿移位，命令與資料皆 LSB 先行。
+     命令 60=Reset、62/63=Status 寫/讀、64/65=日期時間寫/讀(7B BCD)、66/67=時間寫/讀(3B)。 */
+  isEepromAddr(addr){
+    addr>>>=0;
+    if(this.saveType!=="EEPROM"||(addr>>>24)!==0x0D)return false;
+    // ROM >16MB 時 EEPROM 只在 0DFFFF00 窗口，其餘 D 區是 ROM 資料
+    return this.rom.length<=0x1000000||addr>=0x0DFFFF00;
+  }
+  isGpioAddr(addr){addr>>>=0;return addr>=0x080000C4&&addr<=0x080000C9;}
+  gpioRead16Raw(off){return off===0?this.gpioData:off===2?this.gpioDir:this.gpioCtrl;}
+  gpioRead16(off){
+    if(off===2)return this.gpioDir;
+    if(off===4)return this.gpioCtrl;
+    let v=this.gpioData&this.gpioDir;
+    if(!(this.gpioDir&2)&&this.rtcSioOut)v|=2; // SIO 為輸入時讀 RTC 輸出
+    return v&0xF;
+  }
+  gpioWrite16(off,val){
+    val&=0xFFFF;
+    if(off===2){this.gpioDir=val&0xF;return;}
+    if(off===4){this.gpioCtrl=val&1;return;}
+    if(off!==0)return;
+    const old=this.gpioData;
+    this.gpioData=val&0xF;
+    const oldCS=old&4,newCS=this.gpioData&4,oldSCK=old&1,newSCK=this.gpioData&1;
+    if(!oldCS&&newCS){ // CS 上升：開始傳輸
+      this.rtcState="command";this.rtcBits=0;this.rtcShift=0;
+      this.rtcBytes=[];this.rtcReadBytes=null;this.rtcByteIndex=0;this.rtcSioOut=1;
+    }else if(oldCS&&!newCS){ // CS 下降：結束傳輸
+      this.rtcState="idle";this.rtcSioOut=1;
+    }else if(newCS&&!oldSCK&&newSCK){ // SCK 上升沿移位
+      if(this.rtcState==="command"||this.rtcState==="write"){
+        if(this.gpioDir&2)this.rtcShift|=(((this.gpioData>>1)&1)<<this.rtcBits);
+        this.rtcBits++;
+        if(this.rtcBits>=8){const b=this.rtcShift&0xFF;this.rtcBits=0;this.rtcShift=0;this.rtcByteIn(b);}
+      }else if(this.rtcState==="read"&&this.rtcReadBytes){
+        const byte=this.rtcReadBytes[this.rtcByteIndex]||0;
+        this.rtcSioOut=(byte>>this.rtcBits)&1;
+        this.rtcBits++;
+        if(this.rtcBits>=8){this.rtcBits=0;this.rtcByteIndex++;
+          if(this.rtcByteIndex>=this.rtcReadBytes.length)this.rtcState="done";}
+      }else this.rtcSioOut=1;
+    }
+  }
+  rtcBcd(v){return ((Math.floor(v/10)%10)<<4)|(v%10);}
+  rtcUnbcd(v){return ((v>>4)&0xF)*10+(v&0xF);}
+  rtcNow(){return new Date(Date.now()+(this.rtcOffsetMs||0));}
+  rtcDateTimeBytes(){
+    const d=this.rtcNow();let hour;
+    if(this.rtcStatus&0x40)hour=this.rtcBcd(d.getHours()); // 24 小時制
+    else{const pm=d.getHours()>=12;let h=d.getHours()%12;if(h===0)h=12;
+      hour=this.rtcBcd(h)|(pm?0x20:0);}
+    return [this.rtcBcd(d.getFullYear()%100),this.rtcBcd(d.getMonth()+1),
+      this.rtcBcd(d.getDate()),this.rtcBcd(d.getDay()),hour,
+      this.rtcBcd(d.getMinutes()),this.rtcBcd(d.getSeconds())];
+  }
+  rtcDecodeHour(b){
+    if(this.rtcStatus&0x40)return this.rtcUnbcd(b);
+    let h=this.rtcUnbcd(b&0x1F)%12;if(b&0x20)h+=12;return h;
+  }
+  rtcByteIn(b){
+    if(this.rtcState==="command"){
+      this.rtcCmd=b;this.rtcBytes=[];
+      const read=bytes=>{this.rtcReadBytes=bytes;this.rtcByteIndex=0;this.rtcState="read";};
+      const write=n=>{this.rtcExpect=n;this.rtcState="write";};
+      switch(b){
+        case 0x60:this.rtcStatus=0x40;this.rtcState="done";break; // Reset
+        case 0x62:write(1);break;   // Status 寫
+        case 0x63:read([this.rtcStatus&0xFF]);break;
+        case 0x64:write(7);break;   // 日期時間寫
+        case 0x65:read(this.rtcDateTimeBytes());break;
+        case 0x66:write(3);break;   // 時間寫
+        case 0x67:read(this.rtcDateTimeBytes().slice(4));break;
+        default:this.rtcState="done";break;
+      }
+      return;
+    }
+    if(this.rtcState!=="write")return;
+    this.rtcBytes.push(b);
+    if(this.rtcBytes.length<this.rtcExpect)return;
+    const v=this.rtcBytes;this.rtcState="done";
+    if(this.rtcCmd===0x62){this.rtcStatus=v[0]&0x7F;} // bit7 電源旗標唯讀
+    else if(this.rtcCmd===0x64){
+      const mo=this.rtcUnbcd(v[1]),da=this.rtcUnbcd(v[2]),hh=this.rtcDecodeHour(v[4]);
+      const mi=this.rtcUnbcd(v[5]),se=this.rtcUnbcd(v[6]);
+      if(mo>=1&&mo<=12&&da>=1&&da<=31&&hh<24&&mi<60&&se<60){
+        const target=new Date(2000+this.rtcUnbcd(v[0]),mo-1,da,hh,mi,se);
+        this.rtcOffsetMs=target.getTime()-Date.now();
+      }
+    }else if(this.rtcCmd===0x66){
+      const hh=this.rtcDecodeHour(v[0]),mi=this.rtcUnbcd(v[1]),se=this.rtcUnbcd(v[2]);
+      if(hh<24&&mi<60&&se<60){
+        const target=this.rtcNow();target.setHours(hh,mi,se,0);
+        this.rtcOffsetMs=target.getTime()-Date.now();
+      }
+    }
+  }
+  read8(addr){
+    addr>>>=0;
+    switch(addr>>>24){
+      case 0x00:return 0; // BIOS（HLE，不提供內容）
+      case 0x02:return this.ewram[addr&0x3FFFF];
+      case 0x03:return this.iwram[addr&0x7FFF];
+      case 0x04:return this.ioRead8(addr&0x3FF);
+      case 0x05:return this.palette[addr&0x3FF];
+      case 0x06:return this.vram[this.vramOffset(addr)];
+      case 0x07:return this.oam[addr&0x3FF];
+      case 0x08:case 0x09:case 0x0A:case 0x0B:case 0x0C:
+        if(this.isGpioAddr(addr)&&(this.gpioCtrl&1))
+          return (this.gpioRead16((addr&~1)-0x080000C4)>>((addr&1)*8))&0xFF;
+        return this.rom[addr&this.romMask];
+      case 0x0D:
+        if(this.isEepromAddr(addr))return this.eepromReadBit();
+        return this.rom[addr&this.romMask];
+      case 0x0E:case 0x0F:return this.saveRead8(addr);
+      default:return 0;
+    }
+  }
+  read16(addr){
+    addr>>>=0;
+    const region=addr>>>24;
+    if(region===0x04)return this.ioRead16(addr&0x3FE);
+    if(this.isGpioAddr(addr)&&(this.gpioCtrl&1))return this.gpioRead16((addr&~1)-0x080000C4);
+    if(this.isEepromAddr(addr))return this.eepromReadBit();
+    if(region===0x0E||region===0x0F){const v=this.saveRead8(addr);return v|(v<<8);}
+    const a=addr&~1;
+    return this.read8(a)|(this.read8(a+1)<<8);
+  }
+  read32(addr){
+    addr>>>=0;
+    const region=addr>>>24;
+    if(region===0x04)return this.ioRead16(addr&0x3FC)|(this.ioRead16((addr&0x3FC)+2)<<16);
+    if(this.isEepromAddr(addr))return this.eepromReadBit();
+    if(region===0x0E||region===0x0F){const v=this.saveRead8(addr);return (v|(v<<8)|(v<<16)|(v<<24))>>>0;}
+    const a=addr&~3;
+    const v=(this.read8(a)|(this.read8(a+1)<<8)|(this.read8(a+2)<<16)|(this.read8(a+3)<<24))>>>0;
+    const rot=(addr&3)*8;
+    return rot?(((v>>>rot)|(v<<(32-rot)))>>>0):v;
+  }
+  // 不旋轉的對齊讀取（DMA / BIOS HLE 用）
+  read16a(addr){
+    addr&=~1;
+    switch(addr>>>24){
+      case 0x02:{const o=addr&0x3FFFF;return this.ewram[o]|(this.ewram[(o+1)&0x3FFFF]<<8);}
+      case 0x03:{const o=addr&0x7FFF;return this.iwram[o]|(this.iwram[(o+1)&0x7FFF]<<8);}
+      case 0x05:{const o=addr&0x3FF;return this.palette[o]|(this.palette[(o+1)&0x3FF]<<8);}
+      case 0x06:{const o=this.vramOffset(addr);return this.vram[o]|(this.vram[o+1<0x18000?o+1:0]<<8);}
+      case 0x07:{const o=addr&0x3FF;return this.oam[o]|(this.oam[(o+1)&0x3FF]<<8);}
+      case 0x08:case 0x09:case 0x0A:case 0x0B:case 0x0C:{const o=addr&this.romMask;
+        return this.rom[o]|(this.rom[(o+1)&this.romMask]<<8);}
+      default:return this.read16(addr);
+    }
+  }
+  read32a(addr){
+    addr&=~3;
+    switch(addr>>>24){
+      case 0x02:{const o=addr&0x3FFFF;return (this.ewram[o]|(this.ewram[(o+1)&0x3FFFF]<<8)|(this.ewram[(o+2)&0x3FFFF]<<16)|(this.ewram[(o+3)&0x3FFFF]<<24))>>>0;}
+      case 0x03:{const o=addr&0x7FFF;return (this.iwram[o]|(this.iwram[(o+1)&0x7FFF]<<8)|(this.iwram[(o+2)&0x7FFF]<<16)|(this.iwram[(o+3)&0x7FFF]<<24))>>>0;}
+      case 0x05:{const o=addr&0x3FF;return (this.palette[o]|(this.palette[(o+1)&0x3FF]<<8)|(this.palette[(o+2)&0x3FF]<<16)|(this.palette[(o+3)&0x3FF]<<24))>>>0;}
+      case 0x06:{const o=this.vramOffset(addr);
+        if(o<=0x17FFC)return (this.vram[o]|(this.vram[o+1]<<8)|(this.vram[o+2]<<16)|(this.vram[o+3]<<24))>>>0;
+        break;}
+      case 0x07:{const o=addr&0x3FF;return (this.oam[o]|(this.oam[(o+1)&0x3FF]<<8)|(this.oam[(o+2)&0x3FF]<<16)|(this.oam[(o+3)&0x3FF]<<24))>>>0;}
+      case 0x08:case 0x09:case 0x0A:case 0x0B:case 0x0C:case 0x0D:{
+        if(this.isEepromAddr(addr))return this.eepromReadBit();
+        const o=addr&this.romMask,m=this.romMask;
+        return (this.rom[o]|(this.rom[(o+1)&m]<<8)|(this.rom[(o+2)&m]<<16)|(this.rom[(o+3)&m]<<24))>>>0;}
+      case 0x0E:case 0x0F:{const v=this.saveRead8(addr); // 8 位元匯流排：byte 複寫四份
+        return (v|(v<<8)|(v<<16)|(v<<24))>>>0;}
+    }
+    const a=addr;
+    return (this.read8(a)|(this.read8(a+1)<<8)|(this.read8(a+2)<<16)|(this.read8(a+3)<<24))>>>0;
+  }
+  write8(addr,val){
+    addr>>>=0;val&=0xFF;
+    switch(addr>>>24){
+      case 0x02:this.ewram[addr&0x3FFFF]=val;break;
+      case 0x03:this.iwram[addr&0x7FFF]=val;break;
+      case 0x04:this.ioWrite8(addr&0x3FF,val);break;
+      case 0x05:{ // Palette 8bit 寫入：複寫到半字組兩 byte
+        const o=addr&0x3FE;this.palette[o]=val;this.palette[o+1]=val;break;}
+      case 0x06:{ // VRAM 8bit 寫入：複寫（OBJ 區忽略）
+        const o=this.vramOffset(addr);
+        if(o<0x10000||((this.ioRead16(0)&7)>=3&&o<0x14000)){
+          const e=o&~1;this.vram[e]=val;this.vram[e+1]=val;
+        }break;}
+      case 0x07:break; // OAM 8bit 寫入忽略
+      case 0x08:if(this.isGpioAddr(addr)){
+        const off=(addr-0x080000C4)&~1;let cur=this.gpioRead16Raw(off);
+        if(addr&1)cur=(cur&0x00FF)|(val<<8);else cur=(cur&0xFF00)|val;
+        this.gpioWrite16(off,cur);}break;
+      case 0x0D:if(this.isEepromAddr(addr))this.eepromWriteBit(val&1);break;
+      case 0x0E:case 0x0F:this.saveWrite8(addr,val);break;
+      default:break;
+    }
+  }
+  write16(addr,val){
+    addr>>>=0;val&=0xFFFF;
+    const region=addr>>>24;
+    if(region===0x02){const o=addr&0x3FFFE;this.ewram[o]=val&0xFF;this.ewram[o+1]=val>>8;return;}
+    if(region===0x03){const o=addr&0x7FFE;this.iwram[o]=val&0xFF;this.iwram[o+1]=val>>8;return;}
+    if(region===0x05){const o=addr&0x3FE;this.palette[o]=val&0xFF;this.palette[o+1]=val>>8;return;}
+    if(region===0x06){const o=this.vramOffset(addr&~1);this.vram[o]=val&0xFF;if(o+1<0x18000)this.vram[o+1]=val>>8;return;}
+    if(region===0x07){const o=addr&0x3FE;this.oam[o]=val&0xFF;this.oam[o+1]=val>>8;return;}
+    if(region===0x04){this.ioWrite16(addr&0x3FE,val);return;}
+    if(this.isGpioAddr(addr)){this.gpioWrite16((addr&~1)-0x080000C4,val);return;}
+    if(this.isEepromAddr(addr)){this.eepromWriteBit(val&1);return;}
+    if(region===0x0E||region===0x0F){this.saveWrite8(addr,val&0xFF);return;}
+    const a=addr&~1;
+    this.write8raw(a,val&0xFF);this.write8raw(a+1,(val>>8)&0xFF);
+  }
+  write32(addr,val){
+    addr>>>=0;val>>>=0;
+    const region=addr>>>24;
+    if(region===0x02){const o=addr&0x3FFFC;this.ewram[o]=val&0xFF;this.ewram[o+1]=(val>>8)&0xFF;this.ewram[o+2]=(val>>16)&0xFF;this.ewram[o+3]=val>>>24;return;}
+    if(region===0x03){const o=addr&0x7FFC;this.iwram[o]=val&0xFF;this.iwram[o+1]=(val>>8)&0xFF;this.iwram[o+2]=(val>>16)&0xFF;this.iwram[o+3]=val>>>24;return;}
+    if(region===0x06){const o=this.vramOffset(addr&~3);
+      if(o<=0x17FFC){this.vram[o]=val&0xFF;this.vram[o+1]=(val>>8)&0xFF;this.vram[o+2]=(val>>16)&0xFF;this.vram[o+3]=val>>>24;return;}}
+    if(region===0x04){this.ioWrite16(addr&0x3FC,val&0xFFFF);this.ioWrite16((addr&0x3FC)+2,(val>>>16)&0xFFFF);return;}
+    if(this.isGpioAddr(addr)){this.gpioWrite16((addr&~3)-0x080000C4,val&0xFFFF);
+      this.gpioWrite16((addr&~3)-0x080000C4+2,(val>>>16)&0xFFFF);return;}
+    if(this.isEepromAddr(addr)){this.eepromWriteBit(val&1);return;}
+    if(region===0x0E||region===0x0F){this.saveWrite8(addr,val&0xFF);return;}
+    const a=addr&~3;
+    this.write8raw(a,val&0xFF);this.write8raw(a+1,(val>>8)&0xFF);
+    this.write8raw(a+2,(val>>16)&0xFF);this.write8raw(a+3,(val>>>24)&0xFF);
+  }
+  write8raw(addr,val){ // 繞過 8bit 複寫規則的原始 byte 寫入
+    addr>>>=0;
+    switch(addr>>>24){
+      case 0x02:this.ewram[addr&0x3FFFF]=val;break;
+      case 0x03:this.iwram[addr&0x7FFF]=val;break;
+      case 0x04:this.ioWrite8(addr&0x3FF,val);break;
+      case 0x05:this.palette[addr&0x3FF]=val;break;
+      case 0x06:this.vram[this.vramOffset(addr)]=val;break;
+      case 0x07:this.oam[addr&0x3FF]=val;break;
+      case 0x0E:case 0x0F:this.saveWrite8(addr,val);break;
+      default:break;
+    }
+  }
+  /* ---------- 存檔記憶體（SRAM / Flash / EEPROM） ---------- */
+  saveRead8(addr){
+    if(this.saveType==="EEPROM")return 0xFF;
+    if(this.saveType.startsWith("FLASH")){
+      const o=addr&0xFFFF;
+      if(this.flashIdMode){
+        if(o===0)return this.saveType==="FLASH128"?0xC2:0x32;
+        if(o===1)return this.saveType==="FLASH128"?0x09:0x1B;
+      }
+      return this.saveRam[(this.flashBank*0x10000+o)&(this.saveSize-1)];
+    }
+    return this.saveRam[addr&(this.saveSize-1)];
+  }
+  saveWrite8(addr,val){
+    val&=0xFF;
+    if(this.saveType==="EEPROM")return;
+    if(this.saveType==="SRAM"){
+      this.saveRam[addr&(this.saveSize-1)]=val;this.saveDirty=true;return;
+    }
+    // Flash 命令序列
+    const o=addr&0xFFFF;
+    if(this.flashState===3){ // byte program
+      this.saveRam[(this.flashBank*0x10000+o)&(this.saveSize-1)]&=val;
+      this.saveDirty=true;this.flashState=0;return;
+    }
+    if(this.flashState===4){ // bank switch
+      this.flashBank=val&1;this.flashState=0;return;
+    }
+    // 命令序列必須嚴格連續；中斷或改下其他命令要取消 erase 待命，
+    // 否則之後的 0x10 會誤觸整片抹除（存檔全毀）
+    if(this.flashState===1&&!(o===0x2AAA&&val===0x55)){
+      this.flashState=0;this.flashEraseArm=false;
+      if(val===0xF0)this.flashIdMode=false;
+      if(o===0x5555&&val===0xAA)this.flashState=1;
+      return;
+    }
+    if(o===0x5555&&val===0xAA){this.flashState=1;return;}
+    if(this.flashState===1&&o===0x2AAA&&val===0x55){this.flashState=2;return;}
+    if(this.flashState===2&&o===0x5555){
+      this.flashState=0;
+      if(val===0x90){this.flashIdMode=true;this.flashEraseArm=false;}
+      else if(val===0xF0){this.flashIdMode=false;this.flashEraseArm=false;}
+      else if(val===0x80)this.flashEraseArm=true;
+      else if(val===0xA0){this.flashState=3;this.flashEraseArm=false;}
+      else if(val===0xB0&&this.saveType==="FLASH128"){this.flashState=4;this.flashEraseArm=false;}
+      else if(val===0x10&&this.flashEraseArm){
+        this.saveRam.fill(0xFF);this.saveDirty=true;this.flashEraseArm=false;
+      }
+      else this.flashEraseArm=false;
+      return;
+    }
+    if(this.flashState===2&&val===0x30&&this.flashEraseArm){ // sector erase 4KB
+      const base=this.flashBank*0x10000+(o&0xF000);
+      for(let i=0;i<0x1000;i++)this.saveRam[(base+i)&(this.saveSize-1)]=0xFF;
+      this.saveDirty=true;this.flashEraseArm=false;this.flashState=0;return;
+    }
+    if(this.flashState===2){this.flashState=0;this.flashEraseArm=false;
+      if(val===0xF0)this.flashIdMode=false;}
+    if(val===0xF0&&this.flashIdMode){this.flashIdMode=false;this.flashState=0;return;}
+    if(o===0x5555&&val===0xF0){this.flashIdMode=false;this.flashState=0;}
+  }
+  eepromWriteBit(bit){
+    if(this.eeState==="idle"){
+      this.eeBits=[bit];this.eeState="cmd";return;
+    }
+    if(this.eeState==="cmd"){
+      this.eeBits.push(bit);
+      if(this.eeBits.length===2){
+        const cmd=(this.eeBits[0]<<1)|this.eeBits[1];
+        this.eeCmd=cmd;this.eeBits=[];this.eeState="addr";this.eeAddr=0;
+      }
+      return;
+    }
+    if(this.eeState==="addr"){
+      this.eeAddr=((this.eeAddr<<1)|bit)&((1<<this.eeAddrBits)-1);
+      this.eeBits.push(bit);
+      if(this.eeBits.length>=this.eeAddrBits){
+        this.eeBits=[];
+        if(this.eeCmd===3){this.eeState="readStop";}
+        else if(this.eeCmd===2){this.eeState="writeData";this.eeWriteData=[];}
+        else this.eeState="idle";
+      }
+      return;
+    }
+    if(this.eeState==="writeData"){
+      this.eeWriteData.push(bit);
+      if(this.eeWriteData.length>=64)this.eeState="writeStop";
+      return;
+    }
+    if(this.eeState==="writeStop"){
+      // 寫入 8 bytes
+      const base=(this.eeAddr*8)&(this.saveSize-1);
+      for(let i=0;i<8;i++){
+        let b=0;for(let j=0;j<8;j++)b=(b<<1)|(this.eeWriteData[i*8+j]&1);
+        this.saveRam[(base+i)&(this.saveSize-1)]=b;
+      }
+      this.saveDirty=true;this.eeState="idle";return;
+    }
+    if(this.eeState==="readStop"){
+      const base=(this.eeAddr*8)&(this.saveSize-1);
+      this.eeReadData=[];
+      for(let i=0;i<4;i++)this.eeReadData.push(0); // dummy bits
+      for(let i=0;i<8;i++){const b=this.saveRam[(base+i)&(this.saveSize-1)];
+        for(let j=7;j>=0;j--)this.eeReadData.push((b>>j)&1);}
+      this.eeReadPos=0;this.eeState="reading";return;
+    }
+  }
+  eepromReadBit(){
+    if(this.eeState==="reading"&&this.eeReadData){
+      const bit=this.eeReadData[this.eeReadPos++]||0;
+      if(this.eeReadPos>=this.eeReadData.length){this.eeState="idle";this.eeReadData=null;}
+      return bit;
+    }
+    return 1; // ready
+  }
+  /* ---------- IO 暫存器 ---------- */
+  ioRaw16(off){return this.io[off]|(this.io[off+1]<<8);}
+  ioSet16(off,val){this.io[off]=val&0xFF;this.io[off+1]=(val>>8)&0xFF;}
+  ioRead8(off){
+    // byte 讀取也要走暫存器語意（Timer 計數、DISPSTAT、VCOUNT、
+    // SOUNDCNT_X 狀態位元等不是 io 陣列裡存的值）
+    return (this.ioRead16(off&~1)>>((off&1)*8))&0xFF;
+  }
+  ioRead16(off){
+    off&=0x3FE;
+    if(off===0x004){ // DISPSTAT
+      let v=this.ioRaw16(off)&0xFF38;
+      if(this.scanline>=160)v|=1;
+      if(this.cycleInLine>=1008)v|=2;
+      if(this.scanline===((this.ioRaw16(off)>>8)&0xFF))v|=4;
+      return v;
+    }
+    if(off===0x006)return this.scanline;
+    if(off===0x130)return (~this.keys)&0x3FF;
+    if(off>=0x100&&off<0x110&&(off&3)===0)return this.timerCounter[(off-0x100)>>2]&0xFFFF;
+    if(off===0x084){ // SOUNDCNT_X：bit7 主開關，bit0-3 PSG 通道狀態
+      let v=this.ioRaw16(off)&0x80;
+      if(this.psg.ch1.on)v|=1;if(this.psg.ch2.on)v|=2;
+      if(this.psg.ch3.on)v|=4;if(this.psg.ch4.on)v|=8;
+      return v;
+    }
+    if(off===0x200)return this.ioRaw16(off)&0x3FFF;      // IE
+    if(off===0x202)return this.ioRaw16(off)&0x3FFF;      // IF
+    if(off===0x208)return this.io[off]&1;                // IME
+    if(off===0x300)return this.io[off]&1;
+    if(off>=0x060&&off<0x090){ // PSG/音效暫存器讀取遮罩（唯寫位元讀回 0）
+      const masks={0x060:0x007F,0x062:0xFFC0,0x064:0x4000,0x068:0xFFC0,0x06C:0x4000,
+        0x070:0x00E0,0x072:0xE000,0x074:0x4000,0x078:0xFFC0,0x07C:0x40FF,
+        0x080:0xFF77,0x082:0x770F,0x088:0xC3FF};
+      if(masks[off]!==undefined)return this.ioRaw16(off)&masks[off];
+      if(off<0x080)return 0; // 未使用 PSG 暫存器
+    }
+    // DMA SAD/DAD/CNT_L 唯寫，讀回 0（實機行為）；CNT_H 可讀回
+    if(off>=0x0B0&&off<0x0E0&&((off-0xB0)%12)<10)return 0;
+    return this.ioRaw16(off);
+  }
+  ioWrite8(off,val){
+    val&=0xFF;
+    if(off===0x301){this.io[off]=val;this.halted=true;this.stopped=!!(val&0x80);return;}
+    if(off>=0x0A0&&off<0x0A4){if(this.fifoA.length<32)this.fifoA.push(val);return;}
+    if(off>=0x0A4&&off<0x0A8){if(this.fifoB.length<32)this.fifoB.push(val);return;}
+    if(off===0x300){this.io[off]=val&1;return;}
+    if(off===0x202||off===0x203){ // IF byte 寫入：寫 1 清除對應位元
+      const shift=(off-0x202)*8;
+      this.ioSet16(0x202,this.ioRaw16(0x202)&~(val<<shift));return;
+    }
+    // 多數暫存器以 16 位元存取；8 位元寫入合併
+    const base=off&~1;
+    let cur=this.ioRaw16(base);
+    if(off&1)cur=(cur&0x00FF)|(val<<8);else cur=(cur&0xFF00)|val;
+    this.ioWrite16(base,cur);
+  }
+  ioWrite16(off,val){
+    off&=0x3FE;val&=0xFFFF;
+    // FIFO A/B（DirectSound：實機 FIFO 僅 32 bytes，滿了寫入忽略）
+    if(off===0x0A0||off===0x0A2){if(this.fifoA.length<32)this.fifoA.push(val&0xFF,(val>>8)&0xFF);return;}
+    if(off===0x0A4||off===0x0A6){if(this.fifoB.length<32)this.fifoB.push(val&0xFF,(val>>8)&0xFF);return;}
+    // PSG 觸發/包絡暫存器
+    if(off>=0x060&&off<0x080){this.psgWrite(off,val);return;}
+    if(off===0x082){ // SOUNDCNT_H：bit11/15 為 FIFO reset（唯寫，不保存）
+      if(val&0x0800)this.fifoA.length=0;
+      if(val&0x8000)this.fifoB.length=0;
+      this.ioSet16(off,val&~0x8800);return;
+    }
+    if(off===0x084){ // SOUNDCNT_X：主開關關閉時清除 PSG 通道與暫存器（實機行為）
+      this.ioSet16(off,val&0x80);
+      if(!(val&0x80)){this._initPsg();for(let i=0x060;i<0x080;i++)this.io[i]=0;}
+      return;
+    }
+    if(off===0x004){ // DISPSTAT：只寫中斷啟用與 VCOUNT 設定
+      const old=this.ioRaw16(off);
+      this.ioSet16(off,(old&0x0007)|(val&0xFFF8));return;
+    }
+    if(off===0x006)return; // VCOUNT 唯讀
+    if(off===0x130)return; // KEYINPUT 唯讀
+    if(off===0x202){ // IF：寫 1 清除
+      this.ioSet16(off,this.ioRaw16(off)&~val);return;
+    }
+    if(off===0x300){ // POSTFLG+HALTCNT 半字寫入：兩 byte lane 皆生效
+      this.io[0x300]=val&1;this.io[0x301]=(val>>8)&0xFF;
+      this.halted=true;this.stopped=!!(val&0x8000);
+      return;
+    }
+    // BG affine 參考點寫入：同步內部計數器（逐掃描線特效近似）
+    if(off>=0x028&&off<0x040){
+      this.ioSet16(off,val);
+      if(off>=0x028&&off<0x030){this.bg2xInt=this.readAffineRef(0x028);this.bg2yInt=this.readAffineRef(0x02C);}
+      if(off>=0x038&&off<0x040){this.bg3xInt=this.readAffineRef(0x038);this.bg3yInt=this.readAffineRef(0x03C);}
+      return;
+    }
+    // 計時器
+    if(off>=0x100&&off<0x110){
+      const ch=(off-0x100)>>2;
+      if((off&3)===0){this.ioSet16(off,val);return;} // reload
+      const oldCtrl=this.ioRaw16(off);
+      this.ioSet16(off,val&0x00C7);
+      if(!(oldCtrl&0x80)&&(val&0x80)){
+        this.timerCounter[ch]=this.ioRaw16(0x100+ch*4);
+        this.timerAcc[ch]=0;
+      }
+      return;
+    }
+    // DMA 控制
+    if(off>=0x0B0&&off<0x0E0){
+      const oldCtrl=this.ioRaw16(off);
+      this.ioSet16(off,val);
+      const rel=off-0xB0,ch=(rel/12)|0;
+      if(rel%12===10){ // CNT_H
+        if((val&0x8000)&&!(oldCtrl&0x8000)){
+          // enable 0→1：內部暫存器從 SAD/DAD/CNT_L 載入（實機行為）
+          this.dmaLoadInternal(ch);
+          const timing=(val>>12)&3;
+          if(timing===0)this.runDMA(ch);
+          // timing 3 音效 DMA：FIFO 水位 <=16 才補 16 bytes（見 runDMA）
+          else if(timing===3&&(ch===1||ch===2)){
+            const dst=this.dmaAddr(ch,1);
+            if(dst===0x040000A0&&this.fifoA.length<=16)this.runDMA(ch);
+            else if(dst===0x040000A4&&this.fifoB.length<=16)this.runDMA(ch);
+          }
+        }
+      }
+      return;
+    }
+    if(off===0x128){ // SIOCNT：內部時鐘傳輸立即完成，避免遊戲等序列中斷卡死
+      let v=val;
+      if((val&0x0080)&&(val&0x0001)){
+        v=val&~0x0080;
+        this.ioSet16(off,v);
+        if(val&0x4000)this.raiseIRQ(7);
+        return;
+      }
+      this.ioSet16(off,v);return;
+    }
+    this.ioSet16(off,val);
+  }
+  readAffineRef(off){
+    let v=this.io[off]|(this.io[off+1]<<8)|(this.io[off+2]<<16)|(this.io[off+3]<<24);
+    v=(v<<4)>>4; // 28 位元有號
+    return v|0;
+  }
+  raiseIRQ(bit){
+    this.ioSet16(0x202,this.ioRaw16(0x202)|(1<<bit));
+  }
+  /* ---------- PSG（GB 相容方波/波形/噪音，包絡/長度/掃頻） ---------- */
+  psgWrite(off,val){
+    if(!(this.ioRaw16(0x084)&0x80))return; // 主開關關閉時 PSG 寫入忽略（實機行為）
+    // 觸發位元唯寫不保存，否則之後 byte 寫入合併舊值會誤觸發音符
+    const trigReg=(off===0x064||off===0x06C||off===0x074||off===0x07C);
+    this.ioSet16(off,trigReg?(val&~0x8000):val);
+    const dacOnEnv=v=>((v>>12)&0xF)!==0||!!(v&0x800);
+    const triggerEnv=(ch,envReg)=>{
+      ch.on=dacOnEnv(envReg);
+      ch.vol=(envReg>>12)&0xF;
+      ch.envTimer=(envReg>>8)&7;
+      if(ch.len===0)ch.len=64;
+    };
+    if(off===0x062){const ch=this.psg.ch1;ch.len=64-(val&0x3F);if(!dacOnEnv(val))ch.on=false;}
+    else if(off===0x064){const ch=this.psg.ch1;ch.freq=val&0x7FF;ch.lenEn=!!(val&0x4000);
+      if(val&0x8000){triggerEnv(ch,this.ioRaw16(0x062));ch.phase=0;ch.shadowFreq=ch.freq;
+        const sw=this.ioRaw16(0x060);ch.sweepTimer=((sw>>4)&7)||8;ch.sweepNeg=!!(sw&8);
+        if((sw&7)&&this.psgSweepCalc(ch)>2047)ch.on=false;}}
+    else if(off===0x068){const ch=this.psg.ch2;ch.len=64-(val&0x3F);if(!dacOnEnv(val))ch.on=false;}
+    else if(off===0x06C){const ch=this.psg.ch2;ch.freq=val&0x7FF;ch.lenEn=!!(val&0x4000);
+      if(val&0x8000){triggerEnv(ch,this.ioRaw16(0x068));ch.phase=0;}}
+    else if(off===0x070){if(!(val&0x80))this.psg.ch3.on=false;}
+    else if(off===0x072){this.psg.ch3.len=256-(val&0xFF);}
+    else if(off===0x074){const ch=this.psg.ch3;ch.freq=val&0x7FF;ch.lenEn=!!(val&0x4000);
+      if(val&0x8000){ch.on=!!(this.ioRaw16(0x070)&0x80);ch.phase=0;if(ch.len===0)ch.len=256;}}
+    else if(off===0x078){const ch=this.psg.ch4;ch.len=64-(val&0x3F);if(!dacOnEnv(val))ch.on=false;}
+    else if(off===0x07C){const ch=this.psg.ch4;ch.lenEn=!!(val&0x4000);
+      if(val&0x8000){triggerEnv(ch,this.ioRaw16(0x078));ch.lfsr=0x7FFF;ch.noiseLp=0;}}
+  }
+  psgSweepCalc(ch){
+    const sw=this.ioRaw16(0x060),shift=sw&7;
+    let delta=ch.shadowFreq>>shift;
+    return (sw&8)?ch.shadowFreq-delta:ch.shadowFreq+delta;
+  }
+  psgAdvance(cycles){
+    if(!(this.ioRaw16(0x084)&0x80))return;
+    this.psgCycles+=cycles;
+    while(this.psgCycles>=32768){ // 512Hz frame sequencer
+      this.psgCycles-=32768;
+      const step=this.psgSeq;this.psgSeq=(this.psgSeq+1)&7;
+      const clockLen=ch=>{if(ch.lenEn&&ch.len>0){ch.len--;if(ch.len===0)ch.on=false;}};
+      if(step%2===0){clockLen(this.psg.ch1);clockLen(this.psg.ch2);
+        clockLen(this.psg.ch3);clockLen(this.psg.ch4);}
+      if(step===2||step===6){ // sweep 128Hz
+        const ch=this.psg.ch1,sw=this.ioRaw16(0x060),period=(sw>>4)&7;
+        if(ch.on&&period){
+          if(--ch.sweepTimer<=0){
+            ch.sweepTimer=period;
+            if(sw&7){
+              const nf=this.psgSweepCalc(ch);
+              if(nf>2047)ch.on=false;
+              else if(nf>=0){ch.shadowFreq=nf;ch.freq=nf;
+                if(this.psgSweepCalc(ch)>2047)ch.on=false;}
+            }
+          }
+        }
+      }
+      if(step===7){ // envelope 64Hz
+        const clockEnv=(ch,envReg)=>{
+          const period=(envReg>>8)&7;
+          if(!ch.on||period===0)return;
+          if(--ch.envTimer<=0){
+            ch.envTimer=period;
+            if(envReg&0x800){if(ch.vol<15)ch.vol++;}
+            else if(ch.vol>0)ch.vol--;
+          }
+        };
+        clockEnv(this.psg.ch1,this.ioRaw16(0x062));
+        clockEnv(this.psg.ch2,this.ioRaw16(0x068));
+        clockEnv(this.psg.ch4,this.ioRaw16(0x078));
+      }
+    }
+  }
+  /* ---------- DMA ---------- */
+  dmaAddr(ch,which){ // which 0=src 1=dst（SAD/DAD 暫存器值，未遮罩）
+    const base=0xB0+ch*12+(which?4:0);
+    return (this.io[base]|(this.io[base+1]<<8)|(this.io[base+2]<<16)|(this.io[base+3]<<24))>>>0;
+  }
+  // SAD/DAD 位寬（實機）：DMA0 src27/dst27、DMA1 src28/dst27、
+  // DMA2 src28/dst27、DMA3 src28/dst28。超出位寬的高位元被忽略，
+  // 例如 DMA2 寫 DAD=0E000000 實際目的為 06000000（VRAM）。
+  dmaSrcMask(ch){return ch===0?0x07FFFFFF:0x0FFFFFFF;}
+  dmaDstMask(ch){return ch===3?0x0FFFFFFF:0x07FFFFFF;}
+  dmaLoadInternal(ch){
+    const base=0xB0+ch*12,int=this.dmaInt[ch];
+    int.src=this.dmaAddr(ch,0)&this.dmaSrcMask(ch);
+    int.dst=this.dmaAddr(ch,1)&this.dmaDstMask(ch);
+    int.count=this.ioRaw16(base+8)&(ch===3?0xFFFF:0x3FFF); // CNT_L 位寬：DMA0-2 為 14 位元
+    int.loaded=true;
+  }
+  runDMA(ch){
+    const base=0xB0+ch*12;
+    const ctrl=this.ioRaw16(base+10);
+    if(!(ctrl&0x8000))return;
+    const int=this.dmaInt[ch];
+    // 未經 enable 邊緣載入（例如存檔還原/直接觸發）時先從暫存器載入
+    if(!int.loaded)this.dmaLoadInternal(ch);
+    const timing0=(ctrl>>12)&3;
+    const dstCtrl=(ctrl>>5)&3,srcCtrl=(ctrl>>7)&3;
+    const word=!!(ctrl&0x400),repeat=!!(ctrl&0x200),irq=!!(ctrl&0x4000);
+    // repeat：每次觸發重載 count；dstCtrl=3（reload）另重載目的位址。
+    // src 不重載，沿內部值繼續推進（音效串流/OAM 每幀重寫 SAD 者
+    // 靠 enable 邊緣重新載入，不受影響）。
+    if(repeat&&timing0!==0){
+      int.count=this.ioRaw16(base+8)&(ch===3?0xFFFF:0x3FFF);
+      if(dstCtrl===3)int.dst=this.dmaAddr(ch,1)&this.dmaDstMask(ch);
+    }
+    let src=int.src,dst=int.dst,count=int.count;
+    // 音效 DMA（timing=3、DMA1/2、目的 FIFO）：實機固定搬 4 words=16 bytes，
+    // CNT_L 忽略（遊戲通常寫 0）。若照一般規則把 0 當 0x4000 words，
+    // 每次補 FIFO 會搬 64KB 垃圾樣本並讓 CPU 停頓 32768 cycles，
+    // 掃描線被跳過不渲染（地圖消失）、音樂也全毀。
+    const isSoundDMA=timing0===3&&(ch===1||ch===2)&&(dst===0x040000A0||dst===0x040000A4);
+    if(isSoundDMA)count=4;
+    else if(count===0)count=(ch===3)?0x10000:0x4000;
+    const unit=word?4:2;
+    // EEPROM 大小推斷：由傳輸長度判斷位址位元數
+    if(this.isEepromAddr(dst)||this.isEepromAddr(src)){
+      if(count===9||count===73)this.eeAddrBits=6;
+      else if(count===17||count===81)this.eeAddrBits=14;
+    }
+    const srcMask=this.dmaSrcMask(ch),dstMask=this.dmaDstMask(ch);
+    let s=src,d=dst;
+    for(let i=0;i<count;i++){
+      if(word)this.write32(d,this.read32a(s));
+      else this.write16(d,this.read16a(s));
+      if(srcCtrl===0)s=(s+unit)&srcMask;else if(srcCtrl===1)s=(s-unit)&srcMask;
+      if(dstCtrl===0||dstCtrl===3)d=(d+unit)&dstMask;else if(dstCtrl===1)d=(d-unit)&dstMask;
+    }
+    this.dmaStall+=count*(word?2:1);
+    // 只推進內部暫存器，不回寫 SAD/DAD（實機行為）：遊戲只切
+    // CNT_H enable 重跑同一段傳輸時，必須從原 SAD/DAD 重新開始。
+    int.src=s;int.dst=d;int.count=0;
+    if(irq)this.raiseIRQ(8+ch);
+    if(!(repeat&&timing0!==0)){
+      this.ioSet16(base+10,ctrl&0x7FFF); // 清除 enable
+    }
+  }
+  triggerDMA(timing){
+    for(let ch=0;ch<4;ch++){
+      const ctrl=this.ioRaw16(0xB0+ch*12+10);
+      if((ctrl&0x8000)&&(((ctrl>>12)&3)===timing))this.runDMA(ch);
+    }
+  }
+  /* ---------- 計時器 ---------- */
+  updateTimers(cycles){
+    this.psgAdvance(cycles);
+    this.dsAdvance(cycles);
+    const prescale=[1,64,256,1024];
+    for(let ch=0;ch<4;ch++){
+      const ctrl=this.ioRaw16(0x102+ch*4);
+      if(!(ctrl&0x80))continue;
+      if(ctrl&0x04)continue; // cascade 由前一組觸發
+      this.timerAcc[ch]+=cycles;
+      const step=prescale[ctrl&3];
+      let ticks=(this.timerAcc[ch]/step)|0;
+      this.timerAcc[ch]-=ticks*step;
+      while(ticks>0){
+        const room=0x10000-this.timerCounter[ch];
+        if(ticks<room){this.timerCounter[ch]+=ticks;ticks=0;}
+        else{
+          ticks-=room;
+          this.timerCounter[ch]=this.ioRaw16(0x100+ch*4);
+          this.onTimerOverflow(ch);
+        }
+      }
+    }
+  }
+  onTimerOverflow(ch){
+    const ctrl=this.ioRaw16(0x102+ch*4);
+    if(ctrl&0x40)this.raiseIRQ(3+ch);
+    // DirectSound FIFO 消耗（近似）
+    const sndH=this.ioRaw16(0x082);
+    if(ch===0||ch===1){
+      if(((sndH>>10)&1)===ch)this.consumeFifo("A");
+      if(((sndH>>14)&1)===ch)this.consumeFifo("B");
+    }
+    // cascade 下一組
+    if(ch<3){
+      const nctrl=this.ioRaw16(0x102+(ch+1)*4);
+      if((nctrl&0x80)&&(nctrl&0x04)){
+        this.timerCounter[ch+1]++;
+        if(this.timerCounter[ch+1]>=0x10000){
+          this.timerCounter[ch+1]=this.ioRaw16(0x100+(ch+1)*4);
+          this.onTimerOverflow(ch+1);
+        }
+      }
+    }
+  }
+  consumeFifo(which){
+    const q=which==="A"?this.fifoA:this.fifoB;
+    if(q.length<=16){ // FIFO 低水位：觸發特殊 DMA 補充
+      for(let ch=1;ch<=2;ch++){
+        const ctrl=this.ioRaw16(0xB0+ch*12+10);
+        const dst=this.dmaAddr(ch,1);
+        if((ctrl&0x8000)&&(((ctrl>>12)&3)===3)&&
+           ((which==="A"&&dst===0x040000A0)||(which==="B"&&dst===0x040000A4))){
+          this.runDMA(ch);
+        }
+      }
+    }
+    if(q.length){
+      const v=q.shift();
+      const sv=v>127?v-256:v; // FIFO 樣本為有號 8 位元
+      if(which==="A"){this.dsLastA=sv;this.dsAgeA=0;}
+      else{this.dsLastB=sv;this.dsAgeB=0;}
+    }
+  }
+  /* PSG 取樣渲染：與 DirectSound 用同一個 32768Hz 取樣時鐘、混進同一條
+     dsOut 串流。舊版 PSG 在 UI 用 WebAudio 振盪器即時播放、DirectSound 走
+     緩衝排程（延遲 50ms 以上且會隨卡頓累積），同一首 BGM 的旋律（PSG）
+     與節拍/取樣伴奏（DirectSound）因此錯開、聽起來像兩段音樂分開播；
+     切換分頁/暫停時振盪器還會以最後的頻率與音量繼續響成雜音。
+     統一取樣後兩者永遠同步，暫停/切分頁只要停掉排程就完全靜音。
+     振幅係數沿用舊版相對電平（除以 dsGain 0.9 補償路徑差異）。 */
+  psgSample(){
+    const cntL=this.ioRaw16(0x080),cntH=this.ioRaw16(0x082);
+    const ratio=[0.25,0.5,1,1][cntH&3]; // SOUNDCNT_H bits0-1 PSG 音量比
+    const volR=(cntL&7)/7,volL=((cntL>>4)&7)/7; // SOUNDCNT_L 左右主音量
+    let left=0,right=0;
+    const add=(i,v)=>{
+      if(cntL&(0x1000<<i))left+=v*volL;
+      if(cntL&(0x0100<<i))right+=v*volR;
+    };
+    const blep=(t,dt)=>{
+      if(t<dt){const x=t/dt;return 2*x-x*x-1;}
+      if(t>1-dt){const x=(t-1)/dt;return x*x+2*x+1;}
+      return 0;
+    };
+    const square=(ch,dutyOff,i)=>{
+      if(!ch.on||ch.vol<=0)return;
+      const freq=131072/(2048-(ch.freq&0x7FF));
+      const dt=freq/32768;
+      ch.phase=(ch.phase||0)+dt;
+      if(ch.phase>=1)ch.phase-=Math.floor(ch.phase);
+      const duty=[0.125,0.25,0.5,0.75][(this.ioRaw16(dutyOff)>>6)&3];
+      const t=ch.phase;
+      // PolyBLEP 抗鋸齒，避免方波諧波在 32768Hz 取樣下折疊成雜音
+      let v=(t<duty?1:-1)+blep(t,dt)-blep((t-duty+1)%1,dt);
+      add(i,v*(ch.vol/15)*0.389*ratio);
+    };
+    square(this.psg.ch1,0x062,0);
+    square(this.psg.ch2,0x068,1);
+    const ch3=this.psg.ch3;
+    const waveVol=[0,1,0.5,0.25][(this.ioRaw16(0x072)>>13)&3];
+    if(ch3.on&&waveVol>0){
+      const freq=65536/(2048-(ch3.freq&0x7FF));
+      ch3.phase=((ch3.phase||0)+freq/32768)%1;
+      // Wave RAM 32 個 4 位元樣本，線性內插避免階梯雜音
+      const pos=ch3.phase*32,i0=Math.floor(pos)%32,i1=(i0+1)%32,fr=pos-Math.floor(pos);
+      const nib=i=>{const b=this.io[0x090+(i>>1)];return (i&1)?(b&0xF):(b>>4);};
+      const v=((nib(i0)*(1-fr)+nib(i1)*fr)/7.5-1);
+      add(2,v*waveVol*0.20*ratio);
+    }
+    const ch4=this.psg.ch4;
+    if(ch4.on&&ch4.vol>0){
+      const ctrl=this.ioRaw16(0x07C);
+      const clock=524288/((ctrl&7)||0.5)/(1<<((ctrl>>4)&0xF));
+      ch4.phase=(ch4.phase||0)+clock/32768;
+      let steps=Math.floor(ch4.phase);
+      ch4.phase-=steps;
+      if(steps>64)steps=64;
+      let lfsr=ch4.lfsr||0x7FFF;
+      for(let k=0;k<steps;k++){
+        const bit=(lfsr^(lfsr>>1))&1;
+        lfsr=(lfsr>>1)|(bit<<14);
+        if(ctrl&8)lfsr=(lfsr&~0x40)|(bit<<6); // 7 位元寬度模式
+      }
+      ch4.lfsr=lfsr;
+      const raw=(lfsr&1)?-1:1;
+      // 依噪音時鐘頻率一階低通，近似舊版 biquad 的頻寬（低頻打擊才出得來）
+      const fc=Math.max(400,Math.min(12000,clock*0.5));
+      const alpha=1-Math.exp(-2*Math.PI*fc/32768);
+      ch4.noiseLp=(ch4.noiseLp||0)+alpha*(raw-(ch4.noiseLp||0));
+      add(3,ch4.noiseLp*(ch4.vol/15)*0.333*ratio);
+    }
+    return [left,right];
+  }
+  /* 音訊輸出：以 32768Hz（每 512 cycles）取樣 DirectSound FIFO DAC 值，
+     並在同一個取樣點混入 PSG（見 psgSample），依 SOUNDCNT_H 的左右
+     啟用與音量混成立體聲，交 UI 用 WebAudio 播放。
+     A/B 可由不同 Timer 驅動（不同取樣率），此處以保持值重取樣。 */
+  dsAdvance(cycles){
+    this.dsAgeA+=cycles;this.dsAgeB+=cycles;
+    this.dsCycles+=cycles;
+    if(this.dsCycles<512)return;
+    const sndH=this.ioRaw16(0x082);
+    const masterOn=!!(this.ioRaw16(0x084)&0x80);
+    const volA=(sndH&0x0004)?1:0.5,volB=(sndH&0x0008)?1:0.5;
+    // Timer 停掉/長時間無新樣本時衰減，避免直流保持值變成嗡聲
+    const decayA=this.dsAgeA>8192?0:1,decayB=this.dsAgeB>8192?0:1;
+    const a=masterOn?this.dsLastA/128*volA*decayA:0;
+    const b=masterOn?this.dsLastB/128*volB*decayB:0;
+    const dsLeft=((sndH&0x0200)?a:0)+((sndH&0x2000)?b:0);
+    const dsRight=((sndH&0x0100)?a:0)+((sndH&0x1000)?b:0);
+    while(this.dsCycles>=512){
+      this.dsCycles-=512;
+      const p=masterOn?this.psgSample():[0,0];
+      this.dsOut.push(dsLeft+p[0],dsRight+p[1]);
+    }
+    // UI 未消費（音效關閉/無頭測試）時限制佇列，避免無限成長；
+    // 一次丟棄最舊一半，避免每次呼叫都 splice 搬移整個陣列拖慢效能
+    if(this.dsOut.length>65536)this.dsOut.splice(0,this.dsOut.length-32768);
+  }
+  /* ---------- 中斷 ---------- */
+  pendingIRQ(){
+    const ie=this.ioRaw16(0x200)&0x3FFF;
+    const iff=this.ioRaw16(0x202)&0x3FFF;
+    return ie&iff;
+  }
+  checkInterrupts(){
+    const pending=this.pendingIRQ();
+    if(!pending)return false;
+    const ime=this.io[0x208]&1;
+    if(this.halted){
+      if(this.waitMask){
+        if(!(pending&this.waitMask)){
+          // 非等待中的中斷：若可交付則先處理，之後重新等待
+          if(ime&&!(this.cpsr&0x80)){this.pc=this.waitSwiAddr;this.halted=false;this.stopped=false;this.waitMask=0;this.enterIRQ();return true;}
+          return false;
+        }
+        this.halted=false;this.stopped=false;this.waitMask=0;
+        if(ime&&!(this.cpsr&0x80)){this.enterIRQ();return true;}
+        // 無法交付（IME/I 遮罩）：直接喚醒並清除對應 IF，避免卡死
+        this.ioSet16(0x202,this.ioRaw16(0x202)&~pending);
+        return true;
+      }
+      this.halted=false;this.stopped=false;
+      if(ime&&!(this.cpsr&0x80)){this.enterIRQ();return true;}
+      return true;
+    }
+    if(ime&&!(this.cpsr&0x80)){this.enterIRQ();return true;}
+    return false;
+  }
+  enterIRQ(){
+    const handler=this.read32a(0x03007FFC)>>>0;
+    if(handler<0x02000000){
+      // 未設定 IRQ handler：清除 IF 避免跳入 BIOS 區卡死（HLE 近似）
+      this.ioSet16(0x202,this.ioRaw16(0x202)&~this.pendingIRQ());
+      return;
+    }
+    // 模擬 BIOS IRQ 派發：真實 BIOS 會先把 r0-r3/r12/lr 壓入 IRQ 堆疊、
+    // 儲存並清除 IME，再以 lr=BIOS 返回點呼叫使用者 handler；
+    // handler 以 bx lr 返回 BIOS 後，BIOS 還原暫存器/IME 並以
+    // subs pc,lr,#4 還原 CPSR。直接跳 handler 會讓 bx lr 跳錯位址、
+    // 暫存器被破壞且卡在 IRQ 模式（所有用中斷的遊戲都會卡死）。
+    const returnAddr=this.pc>>>0;
+    this.spsr[0x12]=this.cpsr;
+    this.switchMode(0x12);
+    this.cpsr=(this.cpsr&~0x3F)|0x12|0x80; // IRQ mode, I=1, T=0
+    this.r[14]=(returnAddr+4)|0;
+    // 壓入 IRQ 堆疊：{r0-r3,r12,lr} 再壓 IME（與 BIOS 順序一致）
+    let sp=this.r[13]|0;
+    const push=v=>{sp=(sp-4)|0;this.write32(sp>>>0,v|0);};
+    // stmfd 佈局：低位址依序 r0,r1,r2,r3,r12,lr
+    sp=(sp-24)|0;
+    this.write32(sp>>>0,this.r[0]);this.write32((sp+4)>>>0,this.r[1]);
+    this.write32((sp+8)>>>0,this.r[2]);this.write32((sp+12)>>>0,this.r[3]);
+    this.write32((sp+16)>>>0,this.r[12]);this.write32((sp+20)>>>0,this.r[14]);
+    this.r[13]=sp;
+    push(this.io[0x208]&1);this.r[13]=sp;
+    this.io[0x208]=0; // BIOS 派發期間 IME=0，返回時還原
+    this.r[14]=0x00000018; // BIOS 返回哨兵位址（step 攔截還原）
+    this.irqDepth++;
+    if(handler&1){this.cpsr|=0x20;this.pc=(handler&~1)>>>0;}
+    else{this.cpsr&=~0x20;this.pc=(handler&~3)>>>0;}
+    // IRQ 可能打斷 Thumb BL 的兩段之間（prefix 已執行、suffix 未執行）。
+    // thumbNext 必須保存並在返回後還原，否則 suffix 被當 NOP、整個
+    // 函式呼叫被跳過（實測：解壓中 getbyte 被跳過，輸出多出數百
+    // bytes 越界破壞 heap，之後 alloc 失敗、圖塊上傳消失）。
+    // handler 內的指令會清掉/覆寫 thumbNext，故進出都要存取堆疊。
+    this.irqThumbStack.push(this.thumbNext);
+    this.thumbNext=null;
+  }
+  biosIrqReturn(){
+    // handler 返回 BIOS：還原 IME、r0-r3/r12/lr，subs pc,lr,#4 還原 CPSR
+    let sp=this.r[13]|0;
+    const ime=this.read32a(sp>>>0)&1;sp=(sp+4)|0;
+    const r0=this.read32a(sp>>>0)|0,r1=this.read32a((sp+4)>>>0)|0;
+    const r2=this.read32a((sp+8)>>>0)|0,r3=this.read32a((sp+12)>>>0)|0;
+    const r12=this.read32a((sp+16)>>>0)|0,lr=this.read32a((sp+20)>>>0)|0;
+    sp=(sp+24)|0;
+    this.r[13]=sp;
+    this.io[0x208]=ime;
+    this.r[0]=r0;this.r[1]=r1;this.r[2]=r2;this.r[3]=r3;this.r[12]=r12;
+    if(this.irqDepth>0)this.irqDepth--;
+    const spsr=this.spsr[0x12];
+    const newMode=spsr&0x1F;
+    if(newMode!==(this.cpsr&0x1F))this.switchMode(newMode);
+    this.cpsr=spsr;
+    const ret=(lr-4)|0;
+    this.pc=(ret&((spsr&0x20)?~1:~3))>>>0;
+    this.thumbNext=this.irqThumbStack.length?this.irqThumbStack.pop():null;
+    return 3;
+  }
+  switchMode(newMode){
+    const oldMode=this.cpsr&0x1F;
+    if(oldMode===newMode)return;
+    // 保存舊模式 r8-r14
+    if(oldMode===0x11){for(let i=0;i<7;i++)this.bankFiq[i]=this.r[8+i];}
+    else{
+      for(let i=0;i<5;i++)this.bankUsr[i]=this.r[8+i];
+      if(oldMode===0x10||oldMode===0x1F){this.bankUsr[5]=this.r[13];this.bankUsr[6]=this.r[14];}
+      else{this.bankSP[oldMode]=this.r[13];this.bankLR[oldMode]=this.r[14];}
+    }
+    // 載入新模式
+    if(newMode===0x11){for(let i=0;i<7;i++)this.r[8+i]=this.bankFiq[i];}
+    else{
+      for(let i=0;i<5;i++)this.r[8+i]=this.bankUsr[i];
+      if(newMode===0x10||newMode===0x1F){this.r[13]=this.bankUsr[5];this.r[14]=this.bankUsr[6];}
+      else{this.r[13]=this.bankSP[newMode]||0;this.r[14]=this.bankLR[newMode]||0;}
+    }
+    this.cpsr=(this.cpsr&~0x1F)|newMode;
+  }
+  setCPSR(val,restoreSpsr){
+    const oldMode=this.cpsr&0x1F;
+    const newMode=val&0x1F;
+    if(oldMode!==0x10){ // 特權模式才可改控制位元
+      if(newMode!==oldMode)this.switchMode(newMode);
+      this.cpsr=val;
+    }else{
+      this.cpsr=(this.cpsr&0x0FFFFFFF)|(val&0xF0000000);
+    }
+  }
+  /* ---------- CPU：ARM7TDMI ---------- */
+  get thumb(){return !!(this.cpsr&0x20);}
+  getReg(i){
+    if(i===15)return (this.curAddr+(this.thumb?4:8))|0;
+    return this.r[i];
+  }
+  setReg(i,val){
+    if(i===15){this.pc=(val&(this.thumb?~1:~3))>>>0;this.thumbNext=null;}
+    else this.r[i]=val|0;
+  }
+  condPassed(cond){
+    const N=this.cpsr>>>31,Z=(this.cpsr>>>30)&1,C=(this.cpsr>>>29)&1,V=(this.cpsr>>>28)&1;
+    switch(cond){
+      case 0x0:return !!Z;case 0x1:return !Z;
+      case 0x2:return !!C;case 0x3:return !C;
+      case 0x4:return !!N;case 0x5:return !N;
+      case 0x6:return !!V;case 0x7:return !V;
+      case 0x8:return !!C&&!Z;case 0x9:return !C||!!Z;
+      case 0xA:return N===V;case 0xB:return N!==V;
+      case 0xC:return !Z&&(N===V);case 0xD:return !!Z||(N!==V);
+      case 0xE:return true;default:return false;
+    }
+  }
+  setNZ(val){
+    this.cpsr&=0x3FFFFFFF;
+    if(val&0x80000000)this.cpsr|=0x80000000;
+    if((val|0)===0)this.cpsr|=0x40000000;
+  }
+  setNZC(val,carry){
+    this.setNZ(val);
+    this.cpsr&=~0x20000000;if(carry)this.cpsr|=0x20000000;
+  }
+  addWithCarry(a,b,carryIn){
+    const sum=(a>>>0)+(b>>>0)+carryIn;
+    const res=sum|0;
+    const carry=sum>0xFFFFFFFF?1:0;
+    const overflow=(((a^res)&(b^res))>>>31)&1;
+    return {res,carry,overflow};
+  }
+  // Barrel shifter：回傳 {val,carry}
+  shiftOp(val,type,amount,regShift){
+    val>>>=0;
+    const oldCarry=(this.cpsr>>>29)&1;
+    if(regShift)amount&=0xFF;
+    if(amount===0){
+      if(regShift)return {val:val|0,carry:oldCarry};
+      // 立即數移位量 0 的特殊意義
+      if(type===0)return {val:val|0,carry:oldCarry};
+      if(type===1||type===2)amount=32;
+      else{ // ROR 0 = RRX
+        return {val:((oldCarry<<31)|(val>>>1))|0,carry:val&1};
+      }
+    }
+    let res,carry;
+    switch(type){
+      case 0: // LSL
+        if(amount>=32){res=0;carry=amount===32?(val&1):0;}
+        else{res=(val<<amount)|0;carry=(val>>>(32-amount))&1;}
+        break;
+      case 1: // LSR
+        if(amount>=32){res=0;carry=amount===32?((val>>>31)&1):0;}
+        else{res=(val>>>amount)|0;carry=(val>>>(amount-1))&1;}
+        break;
+      case 2: // ASR
+        if(amount>=32){res=(val&0x80000000)?-1:0;carry=(val>>>31)&1;}
+        else{res=(val|0)>>amount;carry=((val|0)>>(amount-1))&1;}
+        break;
+      default: // ROR
+        amount&=31;
+        if(amount===0){res=val|0;carry=(val>>>31)&1;}
+        else{res=((val>>>amount)|(val<<(32-amount)))|0;carry=(res>>>31)&1;}
+    }
+    return {val:res|0,carry};
+  }
+  step(){
+    if(this.pc===0x00000018&&this.irqDepth>0)return this.biosIrqReturn();
+    if(this.halted)return 1;
+    return this.thumb?this.stepThumb():this.stepARM();
+  }
+  stepARM(){
+    const addr=this.pc>>>0;
+    this.curAddr=addr;
+    const instr=this.read32a(addr)>>>0;
+    this.pc=(addr+4)>>>0;
+    const cond=instr>>>28;
+    if(cond===0xF){
+      // BLX immediate（ARMv5）/ 其他：GBA 上視為未定義，略過
+      if(((instr>>>25)&7)===5){
+        let off=(instr&0xFFFFFF)<<8;off>>=6;
+        this.r[14]=(addr+4)|0;
+        this.cpsr|=0x20;
+        this.pc=((addr+8+off)&~1)>>>0;
+        return 3;
+      }
+      return 1;
+    }
+    if(!this.condPassed(cond))return 1;
+    const op=(instr>>>25)&7;
+    // BX / BLX register
+    if((instr&0x0FFFFFF0)===0x012FFF10||(instr&0x0FFFFFF0)===0x012FFF30){
+      const target=this.getReg(instr&0xF)>>>0;
+      if((instr&0x0FFFFFF0)===0x012FFF30)this.r[14]=(addr+4)|0;
+      if(target&1){this.cpsr|=0x20;this.pc=(target&~1)>>>0;}
+      else{this.cpsr&=~0x20;this.pc=(target&~3)>>>0;}
+      this.thumbNext=null;
+      return 3;
+    }
+    // MRS / MSR（bit22 = R：0=CPSR、1=SPSR；遮罩不可把 bit22 清掉，
+    // 否則 MRS SPSR 會誤判為 MRS CPSR，IRQ handler 存/還原 SPSR 後
+    // BIOS 返回會還原錯誤模式與 T 位元，Thumb 程式被當 ARM 執行而卡死）
+    if((instr&0x0FBF0FFF)===0x010F0000){ // MRS Rd,CPSR/SPSR
+      const toSpsr=(instr>>>22)&1;
+      this.setReg((instr>>>12)&0xF,toSpsr?(this.spsr[this.cpsr&0x1F]??this.cpsr):this.cpsr);
+      return 1;
+    }
+    if((instr&0x0DB0F000)===0x0120F000){ // MSR CPSR/SPSR_fields,Rm / imm
+      // MSR (register or immediate)
+      const toSpsr=(instr>>>22)&1;
+      const fields=(instr>>>16)&0xF;
+      let val;
+      if(instr&0x02000000){
+        const imm=instr&0xFF,rot=((instr>>>8)&0xF)*2;
+        val=rot?((imm>>>rot)|(imm<<(32-rot)))|0:imm;
+      }else val=this.getReg(instr&0xF);
+      let mask=0;
+      if(fields&1)mask|=0x000000FF;
+      if(fields&2)mask|=0x0000FF00;
+      if(fields&4)mask|=0x00FF0000;
+      if(fields&8)mask|=0xFF000000;
+      if(toSpsr){
+        const mode=this.cpsr&0x1F;
+        if(this.spsr[mode]!==undefined)this.spsr[mode]=(this.spsr[mode]&~mask)|(val&mask);
+      }else{
+        if((this.cpsr&0x1F)===0x10)mask&=0xF0000000; // USR 只能改旗標
+        const nv=(this.cpsr&~mask)|(val&mask);
+        const newMode=nv&0x1F;
+        if(newMode!==(this.cpsr&0x1F)&&mask&0xFF)this.switchMode(newMode);
+        this.cpsr=nv;
+      }
+      return 1;
+    }
+    // Multiply / multiply long / swap（bits27-22, bits7-4=1001）
+    if(((instr>>>22)&0x3F)===0&&((instr>>>4)&0xF)===9){
+      const S=(instr>>>20)&1,Rd=(instr>>>16)&0xF,Rn=(instr>>>12)&0xF,Rs=(instr>>>8)&0xF,Rm=instr&0xF;
+      const res=Math.imul(this.getReg(Rm),this.getReg(Rs));
+      const val=((instr>>>21)&1)?(res+this.getReg(Rn))|0:res|0;
+      this.setReg(Rd,val);
+      if(S)this.setNZ(val);
+      return 3;
+    }
+    if(((instr>>>23)&0x1F)===1&&((instr>>>4)&0xF)===9){
+      // UMULL/UMLAL/SMULL/SMLAL
+      const U=(instr>>>22)&1,A=(instr>>>21)&1,S=(instr>>>20)&1;
+      const RdHi=(instr>>>16)&0xF,RdLo=(instr>>>12)&0xF,Rs=(instr>>>8)&0xF,Rm=instr&0xF;
+      let a=BigInt(this.getReg(Rm)>>>0),b=BigInt(this.getReg(Rs)>>>0);
+      if(U){a=BigInt(this.getReg(Rm));b=BigInt(this.getReg(Rs));}
+      let prod=a*b;
+      if(A){
+        let acc=(BigInt(this.getReg(RdHi)>>>0)<<32n)|BigInt(this.getReg(RdLo)>>>0);
+        if(U&&this.getReg(RdHi)<0)acc-=(1n<<64n);
+        prod+=acc;
+      }
+      const lo=Number(prod&0xFFFFFFFFn)|0;
+      const hi=Number((prod>>32n)&0xFFFFFFFFn)|0;
+      this.setReg(RdLo,lo);this.setReg(RdHi,hi);
+      if(S){this.setNZ(hi);if(hi===0&&lo!==0)this.cpsr&=~0x40000000;}
+      return 4;
+    }
+    if(((instr>>>23)&0x1F)===2&&((instr>>>4)&0xF)===9){
+      // SWP / SWPB
+      const B=(instr>>>22)&1,Rn=(instr>>>16)&0xF,Rd=(instr>>>12)&0xF,Rm=instr&0xF;
+      const a=this.getReg(Rn)>>>0;
+      if(B){const old=this.read8(a);this.write8(a,this.getReg(Rm)&0xFF);this.setReg(Rd,old);}
+      else{const old=this.read32(a);this.write32(a,this.getReg(Rm));this.setReg(Rd,old|0);}
+      return 4;
+    }
+    // Halfword / signed transfer
+    if(((instr>>>25)&7)===0&&((instr>>>7)&1)&&((instr>>>4)&1)&&(((instr>>>5)&3)!==0)){
+      const P=(instr>>>24)&1,U=(instr>>>23)&1,I=(instr>>>22)&1,W=(instr>>>21)&1,L=(instr>>>20)&1;
+      const Rn=(instr>>>16)&0xF,Rd=(instr>>>12)&0xF,SH=(instr>>>5)&3;
+      const offset=I?(((instr>>>8)&0xF)<<4)|(instr&0xF):(this.getReg(instr&0xF)>>>0);
+      const base=this.getReg(Rn);
+      const addr2=(base+(U?offset:-offset))|0;
+      const ea=P?addr2:base;
+      if(L){
+        let val;
+        if(SH===1)val=this.read16(ea);
+        else if(SH===2){val=this.read8(ea);if(val&0x80)val|=0xFFFFFF00;}
+        else{val=this.read16(ea);if(val&0x8000)val|=0xFFFF0000;}
+        if(!P||W)this.setReg(Rn,addr2);
+        this.setReg(Rd,val|0);
+      }else{ // STRH（SH=1）
+        this.write16(ea,this.getReg(Rd)&0xFFFF);
+        if(!P||W)this.setReg(Rn,addr2);
+      }
+      return 3;
+    }
+    switch(op){
+      case 0:case 1:return this.armDataProc(instr);
+      case 2:case 3:return this.armSingleTransfer(instr);
+      case 4:return this.armBlockTransfer(instr);
+      case 5:{ // B / BL
+        let off=(instr&0xFFFFFF)<<8;off>>=6;
+        if(instr&0x01000000)this.r[14]=(addr+4)|0;
+        this.pc=((addr+8+off)&~3)>>>0;
+        return 3;
+      }
+      case 7:{
+        if(instr&0x01000000){ // SWI（函式編號在 bits16-23；相容低位元編碼）
+          let fn=(instr>>>16)&0xFF;
+          if(fn===0&&(instr&0xFF)!==0)fn=instr&0xFF;
+          this.biosSWI(fn,addr);
+          return 3;
+        }
+        return 1; // coprocessor：忽略
+      }
+      default:return 1;
+    }
+  }
+  armDataProc(instr){
+    const I=(instr>>>25)&1,opcode=(instr>>>21)&0xF,S=(instr>>>20)&1;
+    const Rn=(instr>>>16)&0xF,Rd=(instr>>>12)&0xF;
+    let op2,shiftCarry=(this.cpsr>>>29)&1;
+    if(I){
+      const imm=instr&0xFF,rot=((instr>>>8)&0xF)*2;
+      if(rot===0){op2=imm;shiftCarry=(this.cpsr>>>29)&1;}
+      else{op2=((imm>>>rot)|(imm<<(32-rot)))|0;shiftCarry=(op2>>>31)&1;}
+    }else{
+      const Rm=instr&0xF,type=(instr>>>5)&3;
+      const rmVal=this.getReg(Rm);
+      if(instr&0x10){ // register shift
+        const amount=this.getReg((instr>>>8)&0xF)&0xFF;
+        const r=this.shiftOp(rmVal,type,amount,true);
+        op2=r.val;shiftCarry=r.carry;
+      }else{
+        const amount=(instr>>>7)&0x1F;
+        const r=this.shiftOp(rmVal,type,amount,false);
+        op2=r.val;shiftCarry=r.carry;
+      }
+    }
+    const a=this.getReg(Rn);
+    const carryIn=(this.cpsr>>>29)&1;
+    let result,write=true,logic=true,arith=null;
+    switch(opcode){
+      case 0x0:result=a&op2;break;                       // AND
+      case 0x1:result=a^op2;break;                       // EOR
+      case 0x2:arith=this.addWithCarry(a,~op2,1);result=arith.res;logic=false;break; // SUB
+      case 0x3:arith=this.addWithCarry(op2,~a,1);result=arith.res;logic=false;break; // RSB
+      case 0x4:arith=this.addWithCarry(a,op2,0);result=arith.res;logic=false;break;  // ADD
+      case 0x5:arith=this.addWithCarry(a,op2,carryIn);result=arith.res;logic=false;break; // ADC
+      case 0x6:arith=this.addWithCarry(a,~op2,carryIn);result=arith.res;logic=false;break; // SBC
+      case 0x7:arith=this.addWithCarry(op2,~a,carryIn);result=arith.res;logic=false;break; // RSC
+      case 0x8:result=a&op2;write=false;break;           // TST
+      case 0x9:result=a^op2;write=false;break;           // TEQ
+      case 0xA:arith=this.addWithCarry(a,~op2,1);result=arith.res;write=false;logic=false;break; // CMP
+      case 0xB:arith=this.addWithCarry(a,op2,0);result=arith.res;write=false;logic=false;break;  // CMN
+      case 0xC:result=a|op2;break;                       // ORR
+      case 0xD:result=op2;break;                         // MOV
+      case 0xE:result=a&~op2;break;                      // BIC
+      case 0xF:result=~op2;break;                        // MVN
+      default:result=0;
+    }
+    const isTest=opcode>=0x8&&opcode<=0xB;
+    if(write){
+      if(Rd===15&&S&&(this.cpsr&0x1F)!==0x10){
+        // MOVS/SUBS PC,LR：還原 SPSR
+        const spsr=this.spsr[this.cpsr&0x1F];
+        if(spsr!==undefined){
+          const newMode=spsr&0x1F;
+          if(newMode!==(this.cpsr&0x1F))this.switchMode(newMode);
+          this.cpsr=spsr;
+        }
+        this.pc=(result&(this.thumb?~1:~3))>>>0;
+        this.thumbNext=null;
+        return 3;
+      }
+      this.setReg(Rd,result);
+    }
+    if(S||isTest){
+      if(logic)this.setNZC(result,shiftCarry);
+      else{
+        this.setNZ(result);
+        this.cpsr&=~0x30000000;
+        if(arith.carry)this.cpsr|=0x20000000;
+        if(arith.overflow)this.cpsr|=0x10000000;
+      }
+    }
+    return Rd===15&&write?3:1;
+  }
+  armSingleTransfer(instr){
+    const I=(instr>>>25)&1,P=(instr>>>24)&1,U=(instr>>>23)&1,B=(instr>>>22)&1;
+    const W=(instr>>>21)&1,L=(instr>>>20)&1;
+    const Rn=(instr>>>16)&0xF,Rd=(instr>>>12)&0xF;
+    let offset;
+    if(!I)offset=instr&0xFFF;
+    else{
+      const rmVal=this.getReg(instr&0xF);
+      const r=this.shiftOp(rmVal,(instr>>>5)&3,(instr>>>7)&0x1F,false);
+      offset=r.val>>>0;
+    }
+    const base=this.getReg(Rn);
+    const addr2=(base+(U?offset:-offset))|0;
+    const ea=(P?addr2:base)>>>0;
+    // T bit（W=1,P=0 使用者模式存取）近似忽略
+    if(L){
+      const val=B?this.read8(ea):this.read32(ea);
+      if(!P||W)this.setReg(Rn,addr2);
+      this.setReg(Rd,val|0);
+      return 3;
+    }else{
+      const val=Rd===15?(this.curAddr+12)|0:this.getReg(Rd);
+      if(B)this.write8(ea,val&0xFF);else this.write32(ea,val);
+      if(!P||W)this.setReg(Rn,addr2);
+      return 2;
+    }
+  }
+  armBlockTransfer(instr){
+    const P=(instr>>>24)&1,U=(instr>>>23)&1,S=(instr>>>22)&1,W=(instr>>>21)&1,L=(instr>>>20)&1;
+    const Rn=(instr>>>16)&0xF;
+    let list=instr&0xFFFF;
+    const emptyList=list===0;
+    if(emptyList)list=0x8000; // 空清單：只傳 PC，Rn 仍以 16 個暫存器計（±0x40）
+    const count=emptyList?16:(()=>{let c=0;for(let i=0;i<16;i++)if(list>>i&1)c++;return c;})();
+    const base=this.getReg(Rn);
+    let start;
+    if(U)start=base+(P?4:0);
+    else start=base-(count*4)+(P?0:4);
+    const writeBackVal=base+(U?count*4:-count*4);
+    const userBank=S&&!(L&&(list&0x8000));
+    let addr=start|0;
+    const savedMode=this.cpsr&0x1F;
+    if(userBank&&savedMode!==0x10){
+      // 存取 USR bank r8-r14：暫時切換（不改 CPSR 模式位元顯示）
+      const cur=[];for(let i=8;i<15;i++)cur.push(this.r[i]);
+      for(let i=0;i<5;i++)this.r[8+i]=this.bankUsr[i];
+      this.r[13]=this.bankUsr[5];this.r[14]=this.bankUsr[6];
+      this._blockTransferBody(list,L,addr);
+      for(let i=0;i<5;i++)this.bankUsr[i]=this.r[8+i];
+      this.bankUsr[5]=this.r[13];this.bankUsr[6]=this.r[14];
+      for(let i=8;i<15;i++)this.r[i]=cur[i-8];
+    }else{
+      this._blockTransferBody(list,L,addr);
+      if(S&&L&&(list&0x8000)&&savedMode!==0x10){
+        const spsr=this.spsr[savedMode];
+        if(spsr!==undefined){
+          const newMode=spsr&0x1F;
+          if(newMode!==(this.cpsr&0x1F))this.switchMode(newMode);
+          this.cpsr=spsr;
+          this.pc=(this.pc&((spsr&0x20)?~1:~3))>>>0;
+        }
+      }
+    }
+    if(W&&!(list&(1<<Rn)&&L))this.setReg(Rn,writeBackVal|0);
+    else if(W&&!L)this.setReg(Rn,writeBackVal|0);
+    return 2+count;
+  }
+  _blockTransferBody(list,L,addr){
+    for(let i=0;i<16;i++){
+      if(!(list>>i&1))continue;
+      if(L){
+        const val=this.read32a(addr>>>0)|0;
+        if(i===15){this.pc=(val&~3)>>>0;this.thumbNext=null;}
+        else this.r[i]=val;
+      }else{
+        const val=i===15?(this.curAddr+12)|0:this.r[i];
+        this.write32(addr>>>0,val);
+      }
+      addr=(addr+4)|0;
+    }
+  }
+  /* ---------- CPU：Thumb ---------- */
+  stepThumb(){
+    const addr=this.pc>>>0;
+    this.curAddr=addr;
+    const instr=this.read16a(addr);
+    this.pc=(addr+2)>>>0;
+    const hi=instr>>>8;
+    // Long branch BL/BLX（兩段）
+    if((instr&0xF800)===0xF000){
+      let off=(instr&0x7FF)<<12;
+      if(off&0x400000)off-=0x800000;
+      this.thumbNext={lr:(addr+4+off)|0};
+      return 1;
+    }
+    if((instr&0xF800)===0xF800||(instr&0xF800)===0xE800){
+      const isBlx=(instr&0xF800)===0xE800;
+      if(this.thumbNext){
+        const target=(this.thumbNext.lr+((instr&0x7FF)<<1))|0;
+        this.r[14]=(addr+2)|1;
+        this.thumbNext=null;
+        if(isBlx){this.cpsr&=~0x20;this.pc=(target&~3)>>>0;}
+        else this.pc=(target&~1)>>>0;
+        return 3;
+      }
+      return 1;
+    }
+    this.thumbNext=null;
+    if(hi<0x20){ // Format 1/2: shift / add-sub
+      const op=(instr>>>11)&3;
+      if(op===3){ // add/sub
+        const I=(instr>>>10)&1,sub=(instr>>>9)&1;
+        const rn=(instr>>>6)&7,rs=(instr>>>3)&7,rd=instr&7;
+        const b=I?rn:this.r[rn];
+        const a=this.r[rs];
+        const r=sub?this.addWithCarry(a,~b,1):this.addWithCarry(a,b,0);
+        this.r[rd]=r.res;
+        this.setNZ(r.res);this.cpsr&=~0x30000000;
+        if(r.carry)this.cpsr|=0x20000000;
+        if(r.overflow)this.cpsr|=0x10000000;
+        return 1;
+      }
+      const amount=(instr>>>6)&0x1F,rs=(instr>>>3)&7,rd=instr&7;
+      const r=this.shiftOp(this.r[rs],op,amount,false);
+      this.r[rd]=r.val;
+      this.setNZC(r.val,r.carry);
+      return 1;
+    }
+    if(hi<0x40){ // Format 3: mov/cmp/add/sub imm8
+      const op=(instr>>>11)&3,rd=(instr>>>8)&7,imm=instr&0xFF;
+      if(op===0){this.r[rd]=imm;this.setNZ(imm);}
+      else if(op===1){
+        const r=this.addWithCarry(this.r[rd],~imm,1);
+        this.setNZ(r.res);this.cpsr&=~0x30000000;
+        if(r.carry)this.cpsr|=0x20000000;
+        if(r.overflow)this.cpsr|=0x10000000;
+      }else{
+        const r=op===2?this.addWithCarry(this.r[rd],imm,0):this.addWithCarry(this.r[rd],~imm,1);
+        this.r[rd]=r.res;
+        this.setNZ(r.res);this.cpsr&=~0x30000000;
+        if(r.carry)this.cpsr|=0x20000000;
+        if(r.overflow)this.cpsr|=0x10000000;
+      }
+      return 1;
+    }
+    if(hi<0x44){ // Format 4: ALU
+      const op=(instr>>>6)&0xF,rs=(instr>>>3)&7,rd=instr&7;
+      const a=this.r[rd],b=this.r[rs],carryIn=(this.cpsr>>>29)&1;
+      let result,logic=true,arith=null,write=true;
+      switch(op){
+        case 0:result=a&b;break;
+        case 1:result=a^b;break;
+        case 2:{const r=this.shiftOp(a,0,b&0xFF,true);result=r.val;this.setNZC(result,r.carry);this.r[rd]=result;return 1;}
+        case 3:{const r=this.shiftOp(a,1,b&0xFF,true);result=r.val;this.setNZC(result,r.carry);this.r[rd]=result;return 1;}
+        case 4:{const r=this.shiftOp(a,2,b&0xFF,true);result=r.val;this.setNZC(result,r.carry);this.r[rd]=result;return 1;}
+        case 5:arith=this.addWithCarry(a,b,carryIn);result=arith.res;logic=false;break;
+        case 6:arith=this.addWithCarry(a,~b,carryIn);result=arith.res;logic=false;break;
+        case 7:{const r=this.shiftOp(a,3,b&0xFF,true);result=r.val;this.setNZC(result,r.carry);this.r[rd]=result;return 1;}
+        case 8:result=a&b;write=false;break;
+        case 9:result=(-b)|0;arith=this.addWithCarry(0,~b,1);logic=false;break;
+        case 10:arith=this.addWithCarry(a,~b,1);result=arith.res;write=false;logic=false;break;
+        case 11:arith=this.addWithCarry(a,b,0);result=arith.res;write=false;logic=false;break;
+        case 12:result=a|b;break;
+        case 13:result=Math.imul(a,b);break;
+        case 14:result=a&~b;break;
+        case 15:result=~b;break;
+        default:result=0;
+      }
+      if(write)this.r[rd]=result|0;
+      if(logic)this.setNZ(result);
+      else{
+        this.setNZ(result);this.cpsr&=~0x30000000;
+        if(arith.carry)this.cpsr|=0x20000000;
+        if(arith.overflow)this.cpsr|=0x10000000;
+      }
+      return op===13?3:1;
+    }
+    if(hi<0x48){ // Format 5: hi-reg / BX
+      const op=(instr>>>8)&3;
+      const h1=(instr>>>7)&1,h2=(instr>>>6)&1;
+      const rs=((instr>>>3)&7)|(h2<<3),rd=(instr&7)|(h1<<3);
+      if(op===3){ // BX / BLX
+        const target=this.getReg(rs)>>>0;
+        if(h1)this.r[14]=(addr+2)|1;
+        if(target&1){this.cpsr|=0x20;this.pc=(target&~1)>>>0;}
+        else{this.cpsr&=~0x20;this.pc=(target&~3)>>>0;}
+        return 3;
+      }
+      if(op===0){ // ADD
+        const val=(this.getReg(rd)+this.getReg(rs))|0;
+        if(rd===15){this.pc=(val&~1)>>>0;return 3;}
+        this.r[rd]=val;return 1;
+      }
+      if(op===1){ // CMP
+        const r=this.addWithCarry(this.getReg(rd),~this.getReg(rs),1);
+        this.setNZ(r.res);this.cpsr&=~0x30000000;
+        if(r.carry)this.cpsr|=0x20000000;
+        if(r.overflow)this.cpsr|=0x10000000;
+        return 1;
+      }
+      // MOV
+      const val=this.getReg(rs);
+      if(rd===15){this.pc=(val&~1)>>>0;return 3;}
+      this.r[rd]=val;return 1;
+    }
+    if(hi<0x50){ // Format 6: PC-relative load
+      const rd=(instr>>>8)&7,imm=(instr&0xFF)<<2;
+      const ea=(((addr+4)&~3)+imm)>>>0;
+      this.r[rd]=this.read32a(ea)|0;
+      return 3;
+    }
+    if(hi<0x60){ // Format 7/8: load/store reg offset / sign-extended
+      const op=(instr>>>9)&7,ro=(instr>>>6)&7,rb=(instr>>>3)&7,rd=instr&7;
+      const ea=(this.r[rb]+this.r[ro])>>>0;
+      switch(op){
+        case 0:this.write32(ea,this.r[rd]);return 2;
+        case 1:this.write16(ea,this.r[rd]&0xFFFF);return 2;
+        case 2:this.write8(ea,this.r[rd]&0xFF);return 2;
+        case 3:{let v=this.read8(ea);if(v&0x80)v|=0xFFFFFF00;this.r[rd]=v|0;return 3;}
+        case 4:this.r[rd]=this.read32(ea)|0;return 3;
+        case 5:this.r[rd]=this.read16(ea);return 3;
+        case 6:this.r[rd]=this.read8(ea);return 3;
+        case 7:{let v=this.read16(ea);if(v&0x8000)v|=0xFFFF0000;this.r[rd]=v|0;return 3;}
+      }
+      return 1;
+    }
+    if(hi<0x80){ // Format 9/10: imm offset
+      const op=(instr>>>11)&3;
+      let imm=(instr>>>6)&0x1F;
+      const rb=(instr>>>3)&7,rd=instr&7;
+      if(op===0){imm<<=2;this.write32((this.r[rb]+imm)>>>0,this.r[rd]);return 2;}
+      if(op===1){imm<<=2;this.r[rd]=this.read32((this.r[rb]+imm)>>>0)|0;return 3;}
+      if(op===2){this.write8((this.r[rb]+imm)>>>0,this.r[rd]&0xFF);return 2;}
+      this.r[rd]=this.read8((this.r[rb]+imm)>>>0);return 3;
+    }
+    if(hi<0x90){ // Format 10: halfword imm
+      const load=(instr>>>11)&1,imm=((instr>>>6)&0x1F)<<1;
+      const rb=(instr>>>3)&7,rd=instr&7;
+      const ea=(this.r[rb]+imm)>>>0;
+      if(load)this.r[rd]=this.read16(ea);else this.write16(ea,this.r[rd]&0xFFFF);
+      return load?3:2;
+    }
+    if(hi<0xA0){ // Format 11: SP-relative
+      const load=(instr>>>11)&1,rd=(instr>>>8)&7,imm=(instr&0xFF)<<2;
+      const ea=(this.r[13]+imm)>>>0;
+      if(load)this.r[rd]=this.read32a(ea)|0;else this.write32(ea,this.r[rd]);
+      return load?3:2;
+    }
+    if(hi<0xB0){ // Format 12: load address
+      const sp=(instr>>>11)&1,rd=(instr>>>8)&7,imm=(instr&0xFF)<<2;
+      this.r[rd]=((sp?this.r[13]:((addr+4)&~3))+imm)|0;
+      return 1;
+    }
+    if(hi===0xB0){ // Format 13: add SP imm
+      const imm=(instr&0x7F)<<2;
+      this.r[13]=(this.r[13]+((instr&0x80)?-imm:imm))|0;
+      return 1;
+    }
+    if(hi<0xC0){ // Format 14: PUSH/POP
+      const load=(instr>>>11)&1,extra=(instr>>>8)&1;
+      let list=instr&0xFF;
+      let count=0;for(let i=0;i<8;i++)if(list>>i&1)count++;
+      if(extra)count++;
+      if(!load){ // PUSH
+        let sp=(this.r[13]-count*4)|0;
+        this.r[13]=sp;
+        for(let i=0;i<8;i++)if(list>>i&1){this.write32(sp>>>0,this.r[i]);sp=(sp+4)|0;}
+        if(extra)this.write32(sp>>>0,this.r[14]);
+        return 2+count;
+      }else{ // POP
+        let sp=this.r[13];
+        for(let i=0;i<8;i++)if(list>>i&1){this.r[i]=this.read32a(sp>>>0)|0;sp=(sp+4)|0;}
+        let newPc=null;
+        if(extra){newPc=this.read32a(sp>>>0)>>>0;sp=(sp+4)|0;}
+        this.r[13]=sp;
+        if(newPc!==null){
+          if(newPc&1){this.cpsr|=0x20;this.pc=(newPc&~1)>>>0;}
+          else{this.cpsr&=~0x20;this.pc=(newPc&~3)>>>0;}
+        }
+        return 2+count;
+      }
+    }
+    if(hi<0xD0){ // Format 15: LDMIA/STMIA
+      const load=(instr>>>11)&1,rb=(instr>>>8)&7,list=instr&0xFF;
+      let addr2=this.r[rb];
+      let count=0;
+      if(list===0){ // 空清單近似
+        if(load)this.r[rb]=this.read32a(addr2>>>0)|0;
+        else this.write32(addr2>>>0,this.r[rb]);
+        this.r[rb]=(addr2+0x40)|0;
+        return 3;
+      }
+      for(let i=0;i<8;i++){
+        if(!(list>>i&1))continue;
+        count++;
+        if(load)this.r[i]=this.read32a(addr2>>>0)|0;
+        else this.write32(addr2>>>0,this.r[i]);
+        addr2=(addr2+4)|0;
+      }
+      if(!(load&&(list>>rb&1)))this.r[rb]=addr2;
+      return 2+count;
+    }
+    if(hi===0xDF){ // SWI
+      this.biosSWI(instr&0xFF,addr);
+      return 3;
+    }
+    if(hi<0xE0){ // Format 16: conditional branch
+      const cond=(instr>>>8)&0xF;
+      if(cond===0xF)return 1;
+      if(this.condPassed(cond)){
+        let off=(instr&0xFF)<<1;if(off&0x100)off-=0x200;
+        this.pc=((addr+4+off)&~1)>>>0;
+        return 3;
+      }
+      return 1;
+    }
+    if(hi>=0xE8)return 1;
+    // Format 18: unconditional branch
+    let off=(instr&0x7FF)<<1;if(off&0x800)off-=0x1000;
+    this.pc=((addr+4+off)&~1)>>>0;
+    return 3;
+  }
+  /* ---------- BIOS HLE ---------- */
+  biosSWI(fn,swiAddr){
+    const r=this.r;
+    switch(fn){
+      case 0x00:{ // SoftReset（0x03007FFA：0=ROM 入口，1=EWRAM 入口）
+        const keepSave=this.saveRam;
+        const toEwram=this.read8(0x03007FFA)===1;
+        this.reset();this.saveRam=keepSave;this.running=true;
+        if(toEwram)this.pc=0x02000000;
+        return;
+      }
+      case 0x01:{ // RegisterRamReset
+        const flags=r[0]&0xFF;
+        if(flags&0x01)this.ewram.fill(0);
+        if(flags&0x02){const keep=this.iwram.slice(0x7E00);this.iwram.fill(0);this.iwram.set(keep,0x7E00);}
+        if(flags&0x04)this.palette.fill(0);
+        if(flags&0x08)this.vram.fill(0);
+        if(flags&0x10)this.oam.fill(0);
+        if(flags&0x20){ // SIO/其他 IO 近似
+          for(let i=0x120;i<0x160;i++)this.io[i]=0;
+        }
+        if(flags&0x40){for(let i=0x060;i<0x0B0;i++)this.io[i]=0;}
+        if(flags&0x80){for(let i=0;i<0x060;i++)this.io[i]=0;this.ioSet16(0x000,0x0080);
+          this.ioSet16(0x020,0x0100);this.ioSet16(0x026,0x0100);
+          this.ioSet16(0x030,0x0100);this.ioSet16(0x036,0x0100);}
+        return;
+      }
+      case 0x02:case 0x03: // Halt / Stop
+        this.halted=true;this.stopped=(fn===0x03);this.waitMask=0;return;
+      case 0x04:{ // IntrWait（BIOS 以 0x03007FF8 鏡像旗標判斷，handler 負責寫入）
+        const discard=r[0],mask=r[1]&0x3FFF;
+        this.io[0x208]=1; // IME
+        this.cpsr&=~0x80; // 允許 IRQ
+        const mirror=this.read16a(0x03007FF8);
+        if(discard){
+          this.ioSet16(0x202,this.ioRaw16(0x202)&~mask);
+          this.write16(0x03007FF8,mirror&~mask);
+        }else if(mirror&mask){
+          this.write16(0x03007FF8,mirror&~mask);return;
+        }
+        this.halted=true;this.waitMask=mask;this.waitSwiAddr=swiAddr;
+        return;
+      }
+      case 0x05:{ // VBlankIntrWait
+        r[0]=1;r[1]=1;
+        this.biosSWI(0x04,swiAddr);return;
+      }
+      case 0x06:{ // Div
+        const num=r[0],den=r[1];
+        if(den===0){r[0]=0;r[1]=num;r[3]=0;return;}
+        const q=Math.trunc(num/den);
+        r[0]=q;r[1]=num-q*den;r[3]=Math.abs(q);return;
+      }
+      case 0x07:{ // DivArm（r0/r1 互換）
+        const num=r[1],den=r[0];
+        if(den===0){r[0]=0;r[1]=num;r[3]=0;return;}
+        const q=Math.trunc(num/den);
+        r[0]=q;r[1]=num-q*den;r[3]=Math.abs(q);return;
+      }
+      case 0x08:{ // Sqrt
+        r[0]=Math.floor(Math.sqrt(r[0]>>>0));return;
+      }
+      case 0x09:{ // ArcTan（輸入 1.14 fixed tan，輸出角度 0x0000-0xFFFF=0-2π 的有號近似）
+        const x=((r[0]<<16)>>16)/16384;
+        let ang=Math.round(Math.atan(x)/(2*Math.PI)*65536);
+        r[0]=ang|0;return;
+      }
+      case 0x0A:{ // ArcTan2（r0=x, r1=y）
+        const x=(r[0]<<16)>>16,y=(r[1]<<16)>>16;
+        let ang=Math.round(Math.atan2(y,x)/(2*Math.PI)*65536);
+        if(ang<0)ang+=65536;
+        r[0]=ang&0xFFFF;return;
+      }
+      case 0x0B:{ // CpuSet
+        let src=r[0]>>>0,dst=r[1]>>>0;
+        const count=r[2]&0x1FFFFF,fill=(r[2]>>>24)&1,word=(r[2]>>>26)&1;
+        if(word){
+          const v=fill?this.read32a(src):0;
+          for(let i=0;i<count;i++){this.write32(dst,fill?v:this.read32a(src));dst=(dst+4)>>>0;if(!fill)src=(src+4)>>>0;}
+        }else{
+          const v=fill?this.read16a(src):0;
+          for(let i=0;i<count;i++){this.write16(dst,fill?v:this.read16a(src));dst=(dst+2)>>>0;if(!fill)src=(src+2)>>>0;}
+        }
+        return;
+      }
+      case 0x0C:{ // CpuFastSet
+        let src=r[0]>>>0,dst=r[1]>>>0;
+        const count=(r[2]&0x1FFFFF),fill=(r[2]>>>24)&1;
+        const total=((count+7)&~7);
+        const v=fill?this.read32a(src):0;
+        for(let i=0;i<total;i++){this.write32(dst,fill?v:this.read32a(src));dst=(dst+4)>>>0;if(!fill)src=(src+4)>>>0;}
+        return;
+      }
+      case 0x0D: // GetBiosChecksum
+        r[0]=0xBAAE187F|0;return;
+      case 0x0E:{ // BgAffineSet
+        let src=r[0]>>>0,dst=r[1]>>>0;const num=r[2];
+        for(let i=0;i<num;i++){
+          const cx=this.read32a(src)|0,cy=this.read32a(src+4)|0;
+          const dx=(this.read16a(src+8)<<16)>>16,dy=(this.read16a(src+10)<<16)>>16;
+          const sx=(this.read16a(src+12)<<16)>>16,sy=(this.read16a(src+14)<<16)>>16;
+          const ang=((this.read16a(src+16)>>8)&0xFF)/256*2*Math.PI;
+          const cos=Math.cos(ang),sin=Math.sin(ang);
+          const pa=Math.round(cos*sx),pb=Math.round(-sin*sx);
+          const pc=Math.round(sin*sy),pd=Math.round(cos*sy);
+          this.write16(dst,pa&0xFFFF);this.write16(dst+2,pb&0xFFFF);
+          this.write16(dst+4,pc&0xFFFF);this.write16(dst+6,pd&0xFFFF);
+          const refX=cx-(pa*dx+pb*dy);
+          const refY=cy-(pc*dx+pd*dy);
+          this.write32(dst+8,refX);this.write32(dst+12,refY);
+          src=(src+20)>>>0;dst=(dst+16)>>>0;
+        }
+        return;
+      }
+      case 0x0F:{ // ObjAffineSet
+        let src=r[0]>>>0,dst=r[1]>>>0;const num=r[2],off=r[3];
+        for(let i=0;i<num;i++){
+          const sx=(this.read16a(src)<<16)>>16,sy=(this.read16a(src+2)<<16)>>16;
+          const ang=((this.read16a(src+4)>>8)&0xFF)/256*2*Math.PI;
+          const cos=Math.cos(ang),sin=Math.sin(ang);
+          this.write16(dst,Math.round(cos*sx)&0xFFFF);
+          this.write16(dst+off,Math.round(-sin*sx)&0xFFFF);
+          this.write16(dst+off*2,Math.round(sin*sy)&0xFFFF);
+          this.write16(dst+off*3,Math.round(cos*sy)&0xFFFF);
+          src=(src+8)>>>0;dst=(dst+off*4)>>>0;
+        }
+        return;
+      }
+      case 0x10:{ // BitUnPack
+        const src=r[0]>>>0,dst=r[1]>>>0,info=r[2]>>>0;
+        const srcLen=this.read16a(info);
+        const srcBits=this.read8(info+2),dstBits=this.read8(info+3);
+        const dataOffset=this.read32a(info+4)>>>0;
+        const zeroFlag=dataOffset>>>31;
+        const add=dataOffset&0x7FFFFFFF;
+        let outPos=0,outVal=0,outBits=0;
+        const maskSrc=(1<<srcBits)-1;
+        for(let i=0;i<srcLen;i++){
+          const byte=this.read8(src+i);
+          for(let shift=0;shift<8;shift+=srcBits){
+            let v=(byte>>shift)&maskSrc;
+            if(v||zeroFlag)v=(v+add)>>>0;
+            outVal|=(v<<outBits);outBits+=dstBits;
+            if(outBits>=32){
+              this.write32(dst+outPos,outVal);outPos+=4;
+              outVal=0;outBits=0;
+            }
+          }
+        }
+        if(outBits>0)this.write32(dst+outPos,outVal);
+        return;
+      }
+      case 0x11:case 0x12:{ // LZ77UnComp（8/16 bit 寫入，結果相同）
+        this.lz77Decompress(r[0]>>>0,r[1]>>>0);return;
+      }
+      case 0x13:{ // HuffUnComp
+        this.huffDecompress(r[0]>>>0,r[1]>>>0);return;
+      }
+      case 0x14:case 0x15:{ // RLUnComp
+        this.rlDecompress(r[0]>>>0,r[1]>>>0);return;
+      }
+      case 0x16:case 0x17:case 0x18:{ // DiffUnFilter
+        this.diffDecompress(r[0]>>>0,r[1]>>>0,fn);return;
+      }
+      case 0x19:{ // SoundBias（r0：0=歸零、1=設為 0x0200）
+        this.ioSet16(0x088,r[0]?0x0200:0);return;
+      }
+      case 0x26:{ // HardReset
+        const keepSave=this.saveRam;
+        this.reset();this.saveRam=keepSave;this.running=true;return;
+      }
+      case 0x27:{ // CustomHalt（r0 為 HALTCNT 值）
+        this.halted=true;this.stopped=!!(r[0]&0x80);this.waitMask=0;return;
+      }
+      default:
+        // SoundDriver / Midi 等：近似不處理，直接返回
+        return;
+    }
+  }
+  lz77Decompress(src,dst){
+    const header=this.read32a(src)>>>0;
+    const size=header>>>8;
+    let sp=(src+4)>>>0,dp=dst;
+    const out=[];
+    while(out.length<size){
+      const flags=this.read8(sp++);
+      for(let i=7;i>=0&&out.length<size;i--){
+        if((flags>>i)&1){
+          const b1=this.read8(sp++),b2=this.read8(sp++);
+          const len=(b1>>4)+3;
+          const disp=(((b1&0xF)<<8)|b2)+1;
+          for(let j=0;j<len&&out.length<size;j++){
+            out.push(out[out.length-disp]);
+          }
+        }else out.push(this.read8(sp++));
+      }
+    }
+    for(let i=0;i<out.length;i++)this.write8raw(dst+i,out[i]);
+  }
+  rlDecompress(src,dst){
+    const header=this.read32a(src)>>>0;
+    const size=header>>>8;
+    let sp=(src+4)>>>0;
+    const out=[];
+    while(out.length<size){
+      const flag=this.read8(sp++);
+      if(flag&0x80){
+        const len=(flag&0x7F)+3,val=this.read8(sp++);
+        for(let i=0;i<len;i++)out.push(val);
+      }else{
+        const len=flag+1;
+        for(let i=0;i<len;i++)out.push(this.read8(sp++));
+      }
+    }
+    for(let i=0;i<Math.min(out.length,size);i++)this.write8raw(dst+i,out[i]);
+  }
+  diffDecompress(src,dst,fn){
+    const header=this.read32a(src)>>>0;
+    const size=header>>>8;
+    let sp=(src+4)>>>0;
+    if(fn===0x18){ // Diff16
+      let acc=0;
+      for(let i=0;i<size;i+=2){
+        acc=(acc+((this.read16a(sp)<<16)>>16))&0xFFFF;sp+=2;
+        this.write16(dst+i,acc);
+      }
+    }else{ // Diff8
+      let acc=0;
+      for(let i=0;i<size;i++){
+        acc=(acc+((this.read8(sp++)<<24)>>24))&0xFF;
+        this.write8raw(dst+i,acc);
+      }
+    }
+  }
+  huffDecompress(src,dst){
+    const header=this.read32a(src)>>>0;
+    const dataBits=header&0xF,size=header>>>8;
+    let sp=(src+4)>>>0;
+    const treeSize=(this.read8(sp++)+1)*2;
+    const treeStart=sp;
+    const tree=[];
+    for(let i=0;i<treeSize;i++)tree.push(this.read8(sp++));
+    // 位元流：32 位元字，MSB 先
+    let bitBuf=0,bitCount=0;
+    const nextBit=()=>{
+      if(bitCount===0){bitBuf=this.read32a(sp)>>>0;sp=(sp+4)>>>0;bitCount=32;}
+      const bit=(bitBuf>>>31)&1;bitBuf=(bitBuf<<1)>>>0;bitCount--;
+      return bit;
+    };
+    const out=[];
+    const totalSymbols=dataBits===4?size*2:size;
+    let guard=0;
+    while(out.length<totalSymbols&&guard++<size*40+1024){
+      let node=0; // tree index（byte offset）
+      while(true){
+        const entry=tree[node];
+        const bit=nextBit();
+        const isLeaf=bit?(entry&0x40):(entry&0x80);
+        const offset=(entry&0x3F);
+        const child=node+((offset+1)*2)+(bit?1:0);
+        if(isLeaf){out.push(tree[child]);break;}
+        node=child;
+        if(node>=tree.length){out.push(0);break;}
+      }
+    }
+    if(dataBits===4){
+      for(let i=0;i<size;i++){
+        const lo=out[i*2]&0xF,hi=(out[i*2+1]||0)&0xF;
+        this.write8raw(dst+i,lo|(hi<<4));
+      }
+    }else{
+      for(let i=0;i<Math.min(size,out.length);i++)this.write8raw(dst+i,out[i]);
+    }
+  }
+  /* ---------- PPU ---------- */
+  pal16(off){return this.palette[off&0x3FE]|(this.palette[(off&0x3FE)+1]<<8);}
+  vram16(off){off&=0x1FFFF;if(off>=0x18000)off-=0x8000;return this.vram[off]|(this.vram[off+1]<<8);}
+  oam16(off){return this.oam[off&0x3FE]|(this.oam[(off&0x3FE)+1]<<8);}
+  renderScanline(y){
+    const frame=this.frame,rowOff=y*240*4;
+    const dispcnt=this.ioRaw16(0x000);
+    if(dispcnt&0x80){ // forced blank：白畫面
+      for(let x=0;x<240;x++){const o=rowOff+x*4;frame[o]=frame[o+1]=frame[o+2]=255;frame[o+3]=255;}
+      return;
+    }
+    const mode=dispcnt&7;
+    for(let i=0;i<5;i++)this.layerValid[i].fill(0);
+    this.objValid.fill(0);this.objWin.fill(0);this.objSemi.fill(0);
+    const layerPrio=[0,0,0,0,0];
+    const layerActive=[false,false,false,false];
+    const mosaic=this.ioRaw16(0x04C);
+    // 背景
+    for(let bg=0;bg<4;bg++){
+      if(!(dispcnt&(0x100<<bg)))continue;
+      let kind=null;
+      if(mode===0)kind="text";
+      else if(mode===1)kind=bg<2?"text":(bg===2?"affine":null);
+      else if(mode===2)kind=bg>=2?"affine":null;
+      else kind=bg===2?"bitmap":null;
+      if(!kind)continue;
+      const cnt=this.ioRaw16(0x008+bg*2);
+      layerPrio[bg]=cnt&3;
+      layerActive[bg]=true;
+      if(kind==="text")this.renderTextBG(bg,y,cnt,mosaic);
+      else if(kind==="affine")this.renderAffineBG(bg,y,cnt,mosaic);
+      else this.renderBitmapBG(y,dispcnt,mosaic,cnt);
+    }
+    // 精靈
+    if(dispcnt&0x1000)this.renderSprites(y,dispcnt,mosaic);
+    for(let x=0;x<240;x++){
+      if(this.objValid[x]){this.layerColor[4][x]=this.objColor[x];this.layerValid[4][x]=1;}
+    }
+    // 快速路徑：無視窗/混色、單一背景層且無精靈像素時直接輸出
+    {
+      const bldcnt0=this.ioRaw16(0x050);
+      const anyWin0=dispcnt&0xE000;
+      let activeCount=0,activeLayer=-1;
+      for(let i=0;i<4;i++)if(layerActive[i]){activeCount++;activeLayer=i;}
+      let objAny=false;
+      if(dispcnt&0x1000){for(let x=0;x<240;x++)if(this.objValid[x]){objAny=true;break;}}
+      if(!anyWin0&&((bldcnt0>>6)&3)===0&&!objAny&&activeCount<=1){
+        const backdrop0=this.pal16(0);
+        const br=backdrop0&0x1F,bgc=(backdrop0>>5)&0x1F,bb=(backdrop0>>10)&0x1F;
+        const bR=(br<<3)|(br>>2),bG=(bgc<<3)|(bgc>>2),bB=(bb<<3)|(bb>>2);
+        const colors=activeLayer>=0?this.layerColor[activeLayer]:null;
+        const valid=activeLayer>=0?this.layerValid[activeLayer]:null;
+        for(let x=0;x<240;x++){
+          const o=rowOff+x*4;
+          if(colors&&valid[x]){
+            const c=colors[x],r=c&0x1F,g=(c>>5)&0x1F,b=(c>>10)&0x1F;
+            frame[o]=(r<<3)|(r>>2);frame[o+1]=(g<<3)|(g>>2);frame[o+2]=(b<<3)|(b>>2);
+          }else{frame[o]=bR;frame[o+1]=bG;frame[o+2]=bB;}
+          frame[o+3]=255;
+        }
+        return;
+      }
+    }
+    // 視窗與混色設定
+    const win0En=!!(dispcnt&0x2000),win1En=!!(dispcnt&0x4000),objWinEn=!!(dispcnt&0x8000);
+    const anyWin=win0En||win1En||objWinEn;
+    const winh=[this.ioRaw16(0x040),this.ioRaw16(0x042)];
+    const winv=[this.ioRaw16(0x044),this.ioRaw16(0x046)];
+    const winIn=this.ioRaw16(0x048),winOut=this.ioRaw16(0x04A);
+    const inWin=(i,x)=>{
+      const x1=winh[i]>>8,x2=winh[i]&0xFF,y1=winv[i]>>8,y2=winv[i]&0xFF;
+      const xIn=x1<=x2?(x>=x1&&x<x2):(x>=x1||x<x2);
+      const yIn=y1<=y2?(y>=y1&&y<y2):(y>=y1||y<y2);
+      return xIn&&yIn;
+    };
+    const bldcnt=this.ioRaw16(0x050);
+    const blendEffect=(bldcnt>>6)&3;
+    const topSel=bldcnt&0x3F,bottomSel=(bldcnt>>8)&0x3F;
+    const bldalpha=this.ioRaw16(0x052);
+    const eva=Math.min(16,bldalpha&0x1F),evb=Math.min(16,(bldalpha>>8)&0x1F);
+    const evy=Math.min(16,this.ioRaw16(0x054)&0x1F);
+    const backdrop=this.pal16(0);
+    // layer 順序權重：同優先度 OBJ > BG0 > BG1 > BG2 > BG3
+    const order=[1,2,3,4,0];
+    for(let x=0;x<240;x++){
+      let mask=0x3F;
+      if(anyWin){
+        if(win0En&&inWin(0,x))mask=winIn&0x3F;
+        else if(win1En&&inWin(1,x))mask=(winIn>>8)&0x3F;
+        else if(objWinEn&&this.objWin[x])mask=(winOut>>8)&0x3F;
+        else mask=winOut&0x3F;
+      }
+      // 找最上兩層
+      let topColor=backdrop,topId=5,topPrio=99,topOrder=99;
+      let botColor=backdrop,botId=5,botPrio=99,botOrder=99;
+      for(let layer=0;layer<5;layer++){
+        if(!this.layerValid[layer][x])continue;
+        if(!(mask&(1<<layer)))continue;
+        const prio=layer===4?this.objPrio[x]:layerPrio[layer];
+        const ord=order[layer];
+        const color=this.layerColor[layer][x];
+        if(prio<topPrio||(prio===topPrio&&ord<topOrder)){
+          botColor=topColor;botId=topId;botPrio=topPrio;botOrder=topOrder;
+          topColor=color;topId=layer;topPrio=prio;topOrder=ord;
+        }else if(prio<botPrio||(prio===botPrio&&ord<botOrder)){
+          botColor=color;botId=layer;botPrio=prio;botOrder=ord;
+        }
+      }
+      let r=topColor&0x1F,g=(topColor>>5)&0x1F,b=(topColor>>10)&0x1F;
+      const blendAllowed=!!(mask&0x20);
+      const isSemiObj=topId===4&&this.objSemi[x];
+      // 半透明 OBJ 混合同樣受視窗 Color Special Effect 位元控制：
+      // WININ/WINOUT bit5=0 的區域不混合（實機行為），否則窗外會誤透出下層
+      if(isSemiObj&&blendAllowed&&(bottomSel&(1<<botId))){
+        const br=botColor&0x1F,bg2=(botColor>>5)&0x1F,bb=(botColor>>10)&0x1F;
+        r=Math.min(31,(r*eva+br*evb)>>4);
+        g=Math.min(31,(g*eva+bg2*evb)>>4);
+        b=Math.min(31,(b*eva+bb*evb)>>4);
+      }else if(blendAllowed&&blendEffect!==0&&(topSel&(1<<topId))){
+        if(blendEffect===1&&(bottomSel&(1<<botId))){
+          const br=botColor&0x1F,bg2=(botColor>>5)&0x1F,bb=(botColor>>10)&0x1F;
+          r=Math.min(31,(r*eva+br*evb)>>4);
+          g=Math.min(31,(g*eva+bg2*evb)>>4);
+          b=Math.min(31,(b*eva+bb*evb)>>4);
+        }else if(blendEffect===2){
+          r=r+(((31-r)*evy)>>4);g=g+(((31-g)*evy)>>4);b=b+(((31-b)*evy)>>4);
+        }else if(blendEffect===3){
+          r=r-((r*evy)>>4);g=g-((g*evy)>>4);b=b-((b*evy)>>4);
+        }
+      }
+      const o=rowOff+x*4;
+      frame[o]=(r<<3)|(r>>2);frame[o+1]=(g<<3)|(g>>2);frame[o+2]=(b<<3)|(b>>2);frame[o+3]=255;
+    }
+  }
+  renderTextBG(bg,y,cnt,mosaic){
+    const charBase=((cnt>>2)&3)*0x4000;
+    const screenBase=((cnt>>8)&0x1F)*0x800;
+    const color256=!!(cnt&0x80),size=(cnt>>14)&3;
+    const tilesW=[32,64,32,64][size],tilesH=[32,32,64,64][size];
+    const scrollX=this.ioRaw16(0x010+bg*4)&0x1FF;
+    const scrollY=this.ioRaw16(0x012+bg*4)&0x1FF;
+    const useMosaic=!!(cnt&0x40);
+    const mosH=useMosaic?(mosaic&0xF)+1:1;
+    const mosV=useMosaic?((mosaic>>4)&0xF)+1:1;
+    const sampleY=useMosaic?y-(y%mosV):y;
+    const sy=(sampleY+scrollY)%(tilesH*8);
+    const tileY=sy>>3,py=sy&7;
+    const out=this.layerColor[bg],valid=this.layerValid[bg];
+    let lastTileX=-1,entry=0;
+    for(let x=0;x<240;x++){
+      const sampleX=useMosaic?x-(x%mosH):x;
+      const sx=(sampleX+scrollX)%(tilesW*8);
+      const tileX=sx>>3;
+      if(tileX!==lastTileX){
+        lastTileX=tileX;
+        const blockX=tileX>>5,blockY=tileY>>5;
+        const mapOff=screenBase+((blockY*(tilesW>>5)+blockX)*0x800)+(((tileY&31)*32+(tileX&31))*2);
+        entry=this.vram16(mapOff);
+      }
+      const tileId=entry&0x3FF;
+      let px=sx&7,ry=py;
+      if(entry&0x400)px=7-px;
+      if(entry&0x800)ry=7-ry;
+      let idx;
+      if(color256){
+        idx=this.vram[this.vramOffset(charBase+tileId*64+ry*8+px)];
+        if(!idx)continue;
+        out[x]=this.pal16(idx*2);valid[x]=1;
+      }else{
+        const byte=this.vram[this.vramOffset(charBase+tileId*32+ry*4+(px>>1))];
+        idx=(px&1)?(byte>>4):(byte&0xF);
+        if(!idx)continue;
+        out[x]=this.pal16((((entry>>12)&0xF)*16+idx)*2);valid[x]=1;
+      }
+    }
+  }
+  renderAffineBG(bg,y,cnt,mosaic){
+    const charBase=((cnt>>2)&3)*0x4000;
+    const screenBase=((cnt>>8)&0x1F)*0x800;
+    const wrap=!!(cnt&0x2000),size=(cnt>>14)&3;
+    const tiles=[16,32,64,128][size];
+    const regBase=bg===2?0x020:0x030;
+    const pa=(this.ioRaw16(regBase)<<16)>>16;
+    const pb=(this.ioRaw16(regBase+2)<<16)>>16;
+    const pc=(this.ioRaw16(regBase+4)<<16)>>16;
+    const pd=(this.ioRaw16(regBase+6)<<16)>>16;
+    const xInt=bg===2?this.bg2xInt:this.bg3xInt;
+    const yInt=bg===2?this.bg2yInt:this.bg3yInt;
+    const useMosaic=!!(cnt&0x40);
+    const mosH=useMosaic?(mosaic&0xF)+1:1;
+    const mosV=useMosaic?((mosaic>>4)&0xF)+1:1;
+    const sampleY=useMosaic?y-(y%mosV):y;
+    // 垂直馬賽克重複的是取樣行當時的參考點，內部計數器仍逐行前進
+    const xBase=xInt+pb*(sampleY-y),yBase=yInt+pd*(sampleY-y);
+    const out=this.layerColor[bg],valid=this.layerValid[bg];
+    const limit=tiles*8;
+    for(let x=0;x<240;x++){
+      const sampleX=useMosaic?x-(x%mosH):x;
+      let sx=(xBase+pa*sampleX)>>8;
+      let sy=(yBase+pc*sampleX)>>8;
+      if(wrap){sx=((sx%limit)+limit)%limit;sy=((sy%limit)+limit)%limit;}
+      else if(sx<0||sy<0||sx>=limit||sy>=limit)continue;
+      const tileId=this.vram[this.vramOffset(screenBase+(sy>>3)*tiles+(sx>>3))];
+      const idx=this.vram[this.vramOffset(charBase+tileId*64+(sy&7)*8+(sx&7))];
+      if(!idx)continue;
+      out[x]=this.pal16(idx*2);valid[x]=1;
+    }
+    if(bg===2){this.bg2xInt+=pb;this.bg2yInt+=pd;}
+    else{this.bg3xInt+=pb;this.bg3yInt+=pd;}
+  }
+  renderBitmapBG(y,dispcnt,mosaic,cnt){
+    const mode=dispcnt&7,frameSel=(dispcnt>>4)&1;
+    const useMosaic=!!(cnt&0x40);
+    const mosH=useMosaic?(mosaic&0xF)+1:1;
+    const mosV=useMosaic?((mosaic>>4)&0xF)+1:1;
+    const sy=useMosaic?y-(y%mosV):y;
+    const out=this.layerColor[2],valid=this.layerValid[2];
+    if(mode===3){
+      for(let x=0;x<240;x++){
+        const sx=useMosaic?x-(x%mosH):x;
+        out[x]=this.vram16(sy*480+sx*2)&0x7FFF;valid[x]=1;
+      }
+    }else if(mode===4){
+      const base=frameSel?0xA000:0;
+      for(let x=0;x<240;x++){
+        const sx=useMosaic?x-(x%mosH):x;
+        const idx=this.vram[base+sy*240+sx];
+        if(!idx)continue;
+        out[x]=this.pal16(idx*2);valid[x]=1;
+      }
+    }else if(mode===5){
+      if(sy>=128)return;
+      const base=frameSel?0xA000:0;
+      for(let x=0;x<160;x++){
+        const sx=useMosaic?x-(x%mosH):x;
+        if(sx>=160)continue;
+        out[x]=this.vram16(base+sy*320+sx*2)&0x7FFF;valid[x]=1;
+      }
+    }
+  }
+  renderSprites(y,dispcnt,mosaic){
+    const mode=dispcnt&7;
+    const mapping1D=!!(dispcnt&0x40);
+    const objBase=mode>=3?0x14000:0x10000;
+    const sizes=[
+      [[8,8],[16,16],[32,32],[64,64]],
+      [[16,8],[32,8],[32,16],[64,32]],
+      [[8,16],[8,32],[16,32],[32,64]],
+      [[8,8],[16,16],[32,32],[64,64]]
+    ];
+    const mosH=((mosaic>>8)&0xF)+1,mosV=((mosaic>>12)&0xF)+1;
+    for(let i=0;i<128;i++){
+      const attr0=this.oam16(i*8),attr1=this.oam16(i*8+2),attr2=this.oam16(i*8+4);
+      const affineMode=(attr0>>8)&3;
+      if(affineMode===2)continue; // hidden
+      const objMode=(attr0>>10)&3;
+      const useMosaic=!!(attr0&0x1000);
+      const color256=!!(attr0&0x2000);
+      const shape=(attr0>>14)&3,size=(attr1>>14)&3;
+      const w=sizes[shape][size][0],h=sizes[shape][size][1];
+      const bw=affineMode===3?w*2:w,bh=affineMode===3?h*2:h;
+      let sprY=attr0&0xFF;if(sprY>=160)sprY-=256;
+      if(y<sprY||y>=sprY+bh)continue;
+      let sprX=attr1&0x1FF;if(sprX&0x100)sprX-=512;
+      const tileId=attr2&0x3FF;
+      const prio=(attr2>>10)&3,palBank=(attr2>>12)&0xF;
+      let pa=0x100,pb=0,pc=0,pd=0x100;
+      if(affineMode===1||affineMode===3){
+        const group=(attr1>>9)&0x1F,base=group*32;
+        pa=(this.oam16(base+6)<<16)>>16;
+        pb=(this.oam16(base+14)<<16)>>16;
+        pc=(this.oam16(base+22)<<16)>>16;
+        pd=(this.oam16(base+30)<<16)>>16;
+      }
+      const hflip=!!(attr1&0x1000),vflip=!!(attr1&0x2000);
+      const sampleY=useMosaic?y-(y%mosV):y;
+      for(let x=Math.max(0,sprX);x<Math.min(240,sprX+bw);x++){
+        const sampleX=useMosaic?x-(x%mosH):x;
+        let lx,ly;
+        if(affineMode===1||affineMode===3){
+          const dx=sampleX-(sprX+(bw>>1)),dy=sampleY-(sprY+(bh>>1));
+          lx=((pa*dx+pb*dy)>>8)+(w>>1);
+          ly=((pc*dx+pd*dy)>>8)+(h>>1);
+          if(lx<0||ly<0||lx>=w||ly>=h)continue;
+        }else{
+          lx=sampleX-sprX;ly=sampleY-sprY;
+          if(lx<0||ly<0||lx>=w||ly>=h)continue;
+          if(hflip)lx=w-1-lx;
+          if(vflip)ly=h-1-ly;
+        }
+        const tileX=lx>>3,tileY=ly>>3,px=lx&7,py=ly&7;
+        let unitIndex;
+        const baseTile=mode>=3?tileId-512:tileId;
+        if(mapping1D){
+          unitIndex=baseTile+(tileY*(w>>3)+tileX)*(color256?2:1);
+        }else{
+          unitIndex=baseTile+tileY*32+tileX*(color256?2:1);
+        }
+        let idx;
+        if(color256){
+          idx=this.vram[this.vramOffset(objBase+unitIndex*32+py*8+px)];
+        }else{
+          const byte=this.vram[this.vramOffset(objBase+unitIndex*32+py*4+(px>>1))];
+          idx=(px&1)?(byte>>4):(byte&0xF);
+        }
+        if(!idx)continue;
+        if(objMode===2){this.objWin[x]=1;continue;}
+        if(this.objValid[x])continue; // 低編號精靈優先
+        this.objValid[x]=1;
+        this.objPrio[x]=prio;
+        this.objSemi[x]=objMode===1?1:0;
+        this.objColor[x]=this.pal16(0x200+(color256?idx*2:(palBank*16+idx)*2));
+      }
+    }
+  }
+  /* ---------- 幀執行（280896 cycles / 幀，逐掃描線） ---------- */
+  applyCheats(){
+    let skipNext=false;
+    for(const op of this.cheatOps){
+      if(skipNext){skipNext=false;continue;}
+      if(op.kind==="condEq"){if(this.read16a(op.addr)!==op.val)skipNext=true;continue;}
+      if(op.kind==="condNe"){if(this.read16a(op.addr)===op.val)skipNext=true;continue;}
+      if(op.size===1)this.write8(op.addr,op.val);
+      else if(op.size===2)this.write16(op.addr,op.val);
+      else this.write32(op.addr,op.val);
+    }
+  }
+  runFrame(){
+    if(!this.running)return;
+    this.applyCheats();
+    // KEYCNT 按鍵中斷（近似：每幀檢查）
+    const keycnt=this.ioRaw16(0x132);
+    if(keycnt&0x4000){
+      const mask=keycnt&0x3FF,pressed=this.keys&mask;
+      const hit=(keycnt&0x8000)?(pressed===mask&&mask!==0):(pressed!==0);
+      if(hit){this.raiseIRQ(12);if(this.stopped){this.halted=false;this.stopped=false;}} // STOP 由按鍵喚醒，不需 IE
+    }
+    let guard=0;
+    const startFrame=this.frameCount;
+    while(this.frameCount===startFrame){
+      if(++guard>4000)break; // 安全上限，避免異常 ROM 卡死頁面
+      const target=this.cycleInLine<1008?1008:1232;
+      // CPU 執行到掃描線事件邊界
+      let instrGuard=0,timerPending=0;
+      while(this.cycleInLine<target){
+        if(++instrGuard>300000)break;
+        if((instrGuard&31)===0&&this.pendingIRQ())this.checkInterrupts();
+        if(this.halted){
+          const adv=target-this.cycleInLine;
+          this.cycleInLine=target;
+          // HALT 期間時間照常流逝，DMA stall 與等待重疊消耗，
+          // 不可累積到喚醒後一次跳過多條掃描線（不渲染/HBlank DMA 遺失）
+          if(this.dmaStall)this.dmaStall=Math.max(0,this.dmaStall-adv);
+          this.updateTimers(adv+timerPending);timerPending=0;
+          break;
+        }
+        if(this.dmaStall>0){
+          // DMA stall 逐段消耗到掃描線事件邊界為止：CPU 停住，但
+          // PPU 逐行渲染、HBlank/VBlank DMA 與 IRQ、affine 計數器、
+          // 計時器都照常前進。舊版把整個 stall 加到一條指令上，
+          // 大型 DMA（如清 VRAM）會整段跳過數十行不渲染，
+          // 圖塊上傳與分頁文字因此遺失/殘留舊圖。
+          const adv=Math.min(this.dmaStall,target-this.cycleInLine);
+          if(adv<=0)break;
+          this.dmaStall-=adv;
+          this.cycleInLine+=adv;
+          timerPending+=adv;
+          if(timerPending>=128){this.updateTimers(timerPending);timerPending=0;}
+          if(this.dmaStall===0&&this.pendingIRQ())this.checkInterrupts();
+          continue;
+        }
+        const cycles=this.step();
+        this.cycleInLine+=cycles;
+        timerPending+=cycles;
+        if(timerPending>=128){this.updateTimers(timerPending);timerPending=0;}
+      }
+      if(timerPending)this.updateTimers(timerPending);
+      if(this.pendingIRQ())this.checkInterrupts();
+      if(target===1008){
+        // HBlank 開始：繪製本行（逐掃描線快照 IO）
+        if(this.scanline<160)this.renderScanline(this.scanline);
+        const dispstat=this.ioRaw16(0x004);
+        if(dispstat&0x10)this.raiseIRQ(1); // HBlank IRQ
+        if(this.scanline<160)this.triggerDMA(2);
+        this.cycleInLine=Math.max(this.cycleInLine,1008);
+        // 讓 CPU 繼續跑完 HBlank 期間（下一個迴圈 target=1232）
+        if(this.cycleInLine>=1232)this.endScanline();
+      }else{
+        this.endScanline();
+      }
+    }
+  }
+  endScanline(){
+    this.cycleInLine-=1232;
+    if(this.cycleInLine<0)this.cycleInLine=0;
+    this.scanline++;
+    if(this.scanline===160){
+      const dispstat=this.ioRaw16(0x004);
+      if(dispstat&0x08)this.raiseIRQ(0); // VBlank IRQ
+      this.triggerDMA(1);
+    }
+    const dispstat=this.ioRaw16(0x004);
+    if((dispstat&0x20)&&this.scanline===((dispstat>>8)&0xFF))this.raiseIRQ(2);
+    if(this.scanline>=228){
+      this.scanline=0;
+      const ds0=this.ioRaw16(0x004);
+      if((ds0&0x20)&&((ds0>>8)&0xFF)===0)this.raiseIRQ(2);
+      this.frameCount++;
+      // Affine 參考點於幀首重新載入
+      this.bg2xInt=this.readAffineRef(0x028);this.bg2yInt=this.readAffineRef(0x02C);
+      this.bg3xInt=this.readAffineRef(0x038);this.bg3yInt=this.readAffineRef(0x03C);
+    }
+  }
+  /* ---------- 即時存檔（整機快照） ---------- */
+  serializeState(){
+    const header={
+      v:2,gameCode:this.gameCode,gameTitle:this.gameTitle,
+      pc:this.pc,cpsr:this.cpsr,r:Array.from(this.r),
+      spsr:this.spsr,bankUsr:Array.from(this.bankUsr),bankFiq:Array.from(this.bankFiq),
+      bankSP:this.bankSP,bankLR:this.bankLR,
+      scanline:this.scanline,cycleInLine:this.cycleInLine,frameCount:this.frameCount,
+      timerCounter:this.timerCounter,timerAcc:this.timerAcc,
+      bg2xInt:this.bg2xInt,bg2yInt:this.bg2yInt,bg3xInt:this.bg3xInt,bg3yInt:this.bg3yInt,
+      halted:this.halted,irqDepth:this.irqDepth,saveType:this.saveType,saveSize:this.saveSize,
+      flashBank:this.flashBank,time:Date.now(),
+      stopped:this.stopped,waitMask:this.waitMask,waitSwiAddr:this.waitSwiAddr,
+      eeAddrBits:this.eeAddrBits,flashState:this.flashState,
+      flashIdMode:this.flashIdMode,flashEraseArm:this.flashEraseArm,
+      gpioData:this.gpioData,gpioDir:this.gpioDir,gpioCtrl:this.gpioCtrl,
+      rtcStatus:this.rtcStatus,rtcOffsetMs:this.rtcOffsetMs,
+      psg:this.psg,fifoA:this.fifoA,fifoB:this.fifoB,
+      // v2 新增：中途狀態。缺了會在讀檔後遺失 BL 後半、DMA 內部
+      // 位址/stall、EEPROM/RTC 傳輸中途進度與音效相位。
+      // parts 佈局與 v1 相同，舊版存檔仍可讀（缺欄位用預設/推導）。
+      thumbNext:this.thumbNext,irqThumbStack:this.irqThumbStack,dmaStall:this.dmaStall,
+      dmaInt:this.dmaInt.map(d=>({src:d.src,dst:d.dst,count:d.count,loaded:d.loaded})),
+      eeState:this.eeState,eeBits:this.eeBits,eeCmd:this.eeCmd||0,eeAddr:this.eeAddr,
+      eeWriteData:this.eeWriteData,eeReadData:this.eeReadData,eeReadPos:this.eeReadPos,
+      rtcState:this.rtcState,rtcShift:this.rtcShift,rtcBits:this.rtcBits,rtcCmd:this.rtcCmd,
+      rtcBytes:this.rtcBytes,rtcExpect:this.rtcExpect,rtcReadBytes:this.rtcReadBytes,
+      rtcByteIndex:this.rtcByteIndex,rtcSioOut:this.rtcSioOut,
+      psgSeq:this.psgSeq,psgCycles:this.psgCycles,dsCycles:this.dsCycles,
+      dsLastA:this.dsLastA,dsLastB:this.dsLastB,dsAgeA:this.dsAgeA,dsAgeB:this.dsAgeB
+    };
+    const headerBytes=new TextEncoder().encode(JSON.stringify(header));
+    const parts=[this.ewram,this.iwram,this.palette,this.vram,this.oam,this.io,this.saveRam];
+    let total=4+headerBytes.length;
+    for(const p of parts)total+=p.length;
+    const out=new Uint8Array(total);
+    new DataView(out.buffer).setUint32(0,headerBytes.length,true);
+    out.set(headerBytes,4);
+    let off=4+headerBytes.length;
+    for(const p of parts){out.set(p,off);off+=p.length;}
+    return b64encode(out);
+  }
+  deserializeState(b64){
+    // 先完整驗證再套用：長度/header/版本/遊戲不符直接拋錯拒絕，
+    // 不可部分載入（截斷存檔曾讓 VRAM 半新半舊、畫面圖塊殘留亂碼）
+    let data;
+    try{data=b64decode(b64);}catch(e){throw new Error("存檔資料損壞（Base64 無效）");}
+    if(!data||data.length<4)throw new Error("存檔資料損壞（長度不足）");
+    const headerLen=new DataView(data.buffer,data.byteOffset).getUint32(0,true);
+    if(!(headerLen>0)||headerLen>1048576||4+headerLen>data.length)
+      throw new Error("存檔資料損壞（header 長度異常）");
+    let header;
+    try{header=JSON.parse(new TextDecoder().decode(data.subarray(4,4+headerLen)));}
+    catch(e){throw new Error("存檔資料損壞（header 無法解析）");}
+    if(!header||typeof header!=="object")throw new Error("存檔資料損壞（header 無效）");
+    const ver=header.v===undefined?1:header.v;
+    if(ver!==1&&ver!==2)throw new Error("存檔版本不支援（v"+ver+"）");
+    if(header.gameCode&&this.gameCode&&header.gameCode!==this.gameCode)
+      throw new Error("存檔屬於其他遊戲（"+header.gameCode+" ≠ "+this.gameCode+"），已拒絕載入");
+    const saveSize=header.saveSize||this.saveSize;
+    if(![0x2000,0x8000,0x10000,0x20000].includes(saveSize))
+      throw new Error("存檔資料損壞（saveSize 異常）");
+    const partsLen=this.ewram.length+this.iwram.length+this.palette.length+
+      this.vram.length+this.oam.length+this.io.length+saveSize;
+    if(data.length!==4+headerLen+partsLen)
+      throw new Error("存檔資料損壞（總長度不符，預期 "+(4+headerLen+partsLen)+"，實際 "+data.length+"）");
+    if(!Array.isArray(header.r)||header.r.length!==16||
+       !Array.isArray(header.bankUsr)||header.bankUsr.length!==7||
+       !Array.isArray(header.bankFiq)||header.bankFiq.length!==7||
+       !header.spsr||typeof header.spsr!=="object"||
+       !header.bankSP||typeof header.bankSP!=="object"||
+       !header.bankLR||typeof header.bankLR!=="object"||
+       !Array.isArray(header.timerCounter)||header.timerCounter.length!==4||
+       !Array.isArray(header.timerAcc)||header.timerAcc.length!==4)
+      throw new Error("存檔資料損壞（CPU 狀態欄位異常）");
+    let off=4+headerLen;
+    const take=(arr)=>{arr.set(data.subarray(off,off+arr.length));off+=arr.length;};
+    take(this.ewram);take(this.iwram);take(this.palette);
+    take(this.vram);take(this.oam);take(this.io);
+    if(header.saveSize&&header.saveSize!==this.saveSize){
+      this.saveSize=header.saveSize;this.saveType=header.saveType||this.saveType;
+      this.saveRam=new Uint8Array(this.saveSize);
+    }
+    take(this.saveRam);
+    this.pc=header.pc>>>0;this.cpsr=header.cpsr;
+    this.r.set(header.r);
+    this.spsr=header.spsr;this.bankUsr.set(header.bankUsr);this.bankFiq.set(header.bankFiq);
+    this.bankSP=header.bankSP;this.bankLR=header.bankLR;
+    this.scanline=Math.max(0,Math.min(227,header.scanline|0));
+    this.cycleInLine=Math.max(0,Math.min(1231,header.cycleInLine|0));
+    this.frameCount=header.frameCount|0;
+    this.timerCounter=header.timerCounter;this.timerAcc=header.timerAcc;
+    this.bg2xInt=header.bg2xInt;this.bg2yInt=header.bg2yInt;
+    this.bg3xInt=header.bg3xInt;this.bg3yInt=header.bg3yInt;
+    this.halted=!!header.halted;this.irqDepth=header.irqDepth||0;
+    this.flashBank=header.flashBank||0;
+    // 以下為後加欄位，舊存檔沒有時用預設值（相容）
+    this.stopped=!!header.stopped;
+    // 舊存檔缺 waitMask 時若處於 halted，預設等 VBlank（bit0），
+    // 否則任何 IRQ 都會誤喚醒或永遠等不到正確中斷
+    this.waitMask=header.waitMask!==undefined?(header.waitMask&0x3FFF):(this.halted?1:0);
+    this.waitSwiAddr=header.waitSwiAddr||0;
+    if(header.eeAddrBits)this.eeAddrBits=header.eeAddrBits;
+    this.flashState=header.flashState||0;this.flashIdMode=!!header.flashIdMode;
+    this.flashEraseArm=!!header.flashEraseArm;
+    this.gpioData=header.gpioData||0;this.gpioDir=header.gpioDir||0;this.gpioCtrl=header.gpioCtrl||0;
+    if(header.rtcStatus!==undefined)this.rtcStatus=header.rtcStatus;
+    if(header.rtcOffsetMs!==undefined)this.rtcOffsetMs=header.rtcOffsetMs;
+    if(header.psg&&header.psg.ch1)this.psg=header.psg;
+    if(Array.isArray(header.fifoA))this.fifoA=header.fifoA.slice();
+    if(Array.isArray(header.fifoB))this.fifoB=header.fifoB.slice();
+    // v2 中途狀態（舊存檔缺欄位時用安全預設/由 io 推導）
+    this.thumbNext=(header.thumbNext&&typeof header.thumbNext.lr==="number")
+      ?{lr:header.thumbNext.lr|0}:null;
+    this.irqThumbStack=Array.isArray(header.irqThumbStack)
+      ?header.irqThumbStack.map(t=>(t&&typeof t.lr==="number")?{lr:t.lr|0}:null):[];
+    this.dmaStall=Math.max(0,Math.min(1000000,header.dmaStall|0));
+    if(Array.isArray(header.dmaInt)&&header.dmaInt.length===4){
+      this.dmaInt=header.dmaInt.map((d,ch)=>({
+        src:(d&&d.src>>>0)&this.dmaSrcMask(ch),
+        dst:(d&&d.dst>>>0)&this.dmaDstMask(ch),
+        count:(d&&d.count|0)&(ch===3?0xFFFF:0x3FFF),
+        loaded:!!(d&&d.loaded)}));
+    }else{
+      // 舊版 SAD/DAD 是回寫後的推進值，啟用中的通道以此續跑最接近原意
+      this.dmaInt=[0,1,2,3].map(ch=>({src:0,dst:0,count:0,loaded:false}));
+      for(let ch=0;ch<4;ch++)
+        if(this.ioRaw16(0xB0+ch*12+10)&0x8000)this.dmaLoadInternal(ch);
+    }
+    this.eeState=typeof header.eeState==="string"?header.eeState:"idle";
+    this.eeBits=Array.isArray(header.eeBits)?header.eeBits.slice():[];
+    this.eeCmd=header.eeCmd|0;this.eeAddr=header.eeAddr|0;
+    this.eeWriteData=Array.isArray(header.eeWriteData)?header.eeWriteData.slice():[];
+    this.eeReadData=Array.isArray(header.eeReadData)?header.eeReadData.slice():null;
+    this.eeReadPos=header.eeReadPos|0;
+    this.rtcState=typeof header.rtcState==="string"?header.rtcState:"idle";
+    this.rtcShift=header.rtcShift|0;this.rtcBits=header.rtcBits|0;
+    this.rtcCmd=header.rtcCmd|0;
+    this.rtcBytes=Array.isArray(header.rtcBytes)?header.rtcBytes.slice():[];
+    this.rtcExpect=header.rtcExpect|0;
+    this.rtcReadBytes=Array.isArray(header.rtcReadBytes)?header.rtcReadBytes.slice():null;
+    this.rtcByteIndex=header.rtcByteIndex|0;
+    this.rtcSioOut=header.rtcSioOut===undefined?1:(header.rtcSioOut&1);
+    this.psgSeq=(header.psgSeq|0)&7;
+    this.psgCycles=Math.max(0,header.psgCycles|0);
+    this.dsCycles=Math.max(0,Math.min(511,header.dsCycles|0));
+    if(header.dsLastA!==undefined)this.dsLastA=header.dsLastA;
+    if(header.dsLastB!==undefined)this.dsLastB=header.dsLastB;
+    if(header.dsAgeA!==undefined)this.dsAgeA=header.dsAgeA;
+    if(header.dsAgeB!==undefined)this.dsAgeB=header.dsAgeB;
+    this.curAddr=this.pc;
+    // 全幀重繪：frame buffer 不在存檔內，不重繪會殘留讀檔前的
+    // 舊畫面（半幀舊圖）。affine 內部計數器渲染後還原，不影響狀態。
+    {
+      const saved=[this.bg2xInt,this.bg2yInt,this.bg3xInt,this.bg3yInt];
+      this.bg2xInt=this.readAffineRef(0x028);this.bg2yInt=this.readAffineRef(0x02C);
+      this.bg3xInt=this.readAffineRef(0x038);this.bg3yInt=this.readAffineRef(0x03C);
+      for(let y=0;y<160;y++)this.renderScanline(y);
+      [this.bg2xInt,this.bg2yInt,this.bg3xInt,this.bg3yInt]=saved;
+    }
+    this.running=true;this.paused=false;
+    this.saveDirty=true;
+    return header;
+  }
+  /* ---------- 音效狀態（PSG 狀態機 + DirectSound FIFO） ---------- */
+  soundState(){
+    const master=this.ioRaw16(0x084); // SOUNDCNT_X
+    const cntL=this.ioRaw16(0x080),cntH=this.ioRaw16(0x082);
+    const masterOn=!!(master&0x80);
+    // SOUNDCNT_L：bit0-2 右主音量、bit4-6 左主音量、bit8-11 右通道啟用、bit12-15 左通道啟用
+    const psgVol=((cntL&7)+((cntL>>4)&7))/14;
+    const chOn=(i)=>!!(cntL&(0x100<<i))||!!(cntL&(0x1000<<i));
+    const sq=(ch,dutyOff,i)=>({
+      on:masterOn&&ch.on&&chOn(i),
+      duty:(this.ioRaw16(dutyOff)>>6)&3,
+      volume:ch.vol/15,
+      freq:131072/(2048-(ch.freq&0x7FF))
+    });
+    const noiseCtrl=this.ioRaw16(0x07C);
+    const waveVolCode=(this.ioRaw16(0x072)>>13)&3;
+    const waveVol=[0,1,0.5,0.25][waveVolCode];
+    // Wave RAM 0x090-0x09F：32 個 4 位元樣本
+    const wave=[];
+    for(let i=0;i<16;i++){const v=this.io[0x090+i];wave.push((v>>4)/7.5-1,(v&0xF)/7.5-1);}
+    return {
+      masterOn,
+      // SOUNDCNT_H bits0-1 PSG 音量比：0=25%、1=50%、2=100%、3=禁用（以 100% 計，通道啟用另由 SOUNDCNT_L 控制）
+      masterVolume:[0.25,0.5,1,1][cntH&3],
+      psgVolume:psgVol,
+      // duty 暫存器：ch1 在 0x062（NR11）、ch2 在 0x068（NR21）低位元組 bits6-7
+      ch1:sq(this.psg.ch1,0x062,0),
+      ch2:sq(this.psg.ch2,0x068,1),
+      ch3:{
+        on:masterOn&&this.psg.ch3.on&&chOn(2)&&waveVol>0,
+        volume:waveVol,
+        freq:65536/(2048-(this.psg.ch3.freq&0x7FF)),
+        wave
+      },
+      ch4:{
+        on:masterOn&&this.psg.ch4.on&&chOn(3),
+        volume:this.psg.ch4.vol/15,
+        freq:524288/((noiseCtrl&7)||0.5)/(1<<((noiseCtrl>>4)&0xF))
+      },
+      fifoA:this.fifoA.length,fifoB:this.fifoB.length
+    };
+  }
+}
+
+/* ================================================================
+   內建示範 ROM：程式產生 ARM 機器碼
+   Mode 3 繪圖 + 十字鍵移動方塊 + A/B 換色 + SRAM 計數存檔
+   ================================================================ */
+function makeDemoROM(){
+  const code=[];const labels={};const fixups=[];const literals=[];
+  const emit=w=>{code.push(w>>>0);return code.length-1;};
+  const label=name=>{labels[name]=code.length*4;};
+  const branch=(cond,name,link)=>{
+    const idx=emit(0);
+    fixups.push({idx,cond,name,link:!!link});
+  };
+  // 指令編碼輔助
+  const movImm=(rd,imm)=>{ // imm 需可由 rotate 表示，否則改用 literal
+    for(let rot=0;rot<16;rot++){
+      const v=rot===0?imm:(((imm<< (rot*2))|(imm>>>(32-rot*2)))>>>0);
+      if(v<=0xFF){emit(0xE3A00000|(rd<<12)|(rot<<8)|v);return;}
+    }
+    ldrLit(rd,imm);
+  };
+  const ldrLit=(rd,val)=>{
+    const idx=emit(0);
+    literals.push({idx,rd,val:val>>>0});
+  };
+  const addImm=(rd,rn,imm)=>emit(0xE2800000|(rn<<16)|(rd<<12)|imm);
+  const subImm=(rd,rn,imm)=>emit(0xE2400000|(rn<<16)|(rd<<12)|imm);
+  const cmpImm=(rn,imm)=>emit(0xE3500000|(rn<<16)|imm);
+  const tstImm=(rn,imm)=>emit(0xE3100000|(rn<<16)|imm);
+  const andImm=(rd,rn,imm)=>emit(0xE2000000|(rn<<16)|(rd<<12)|imm);
+  const movReg=(rd,rm)=>emit(0xE1A00000|(rd<<12)|rm);
+  const addReg=(rd,rn,rm)=>emit(0xE0800000|(rn<<16)|(rd<<12)|rm);
+  const subReg=(rd,rn,rm)=>emit(0xE0400000|(rn<<16)|(rd<<12)|rm);
+  const cmpReg=(rn,rm)=>emit(0xE1500000|(rn<<16)|rm);
+  const ldr=(rd,rn,off)=>emit(0xE5900000|(rn<<16)|(rd<<12)|off);
+  const str=(rd,rn,off)=>emit(0xE5800000|(rn<<16)|(rd<<12)|off);
+  const ldrh=(rd,rn,off)=>emit(0xE1D000B0|(rn<<16)|(rd<<12)|(((off>>4)&0xF)<<8)|(off&0xF));
+  const strh=(rd,rn,off)=>emit(0xE1C000B0|(rn<<16)|(rd<<12)|(((off>>4)&0xF)<<8)|(off&0xF));
+  const ldrb=(rd,rn,off)=>emit(0xE5D00000|(rn<<16)|(rd<<12)|off);
+  const strb=(rd,rn,off)=>emit(0xE5C00000|(rn<<16)|(rd<<12)|off);
+  const mul=(rd,rm,rs)=>emit(0xE0000090|(rd<<16)|(rs<<8)|rm);
+  const lslImm=(rd,rm,amt)=>emit(0xE1A00000|(rd<<12)|(amt<<7)|rm);
+
+  // 入口
+  branch(0xE,"start",false);
+  // 標頭區（0x04-0xBF 由下方填入，此處先佔位到 0xC0）
+  while(code.length*4<0xC0)emit(0);
+  label("start");
+  // DISPCNT = Mode 3 + BG2
+  ldrLit(0,0x04000000);movImm(1,0x0403);strh(1,0,0);
+  // r4=x, r5=y, r6=colorIdx, r7=prevKeys
+  movImm(4,112);movImm(5,72);movImm(6,0);ldrLit(7,0x03FF);
+  // 從 SRAM 讀取開機次數（0x0E000000），+1 寫回，存 r8 顯示用
+  ldrLit(0,0x0E000000);ldrb(8,0,0);addImm(8,8,1);strb(8,0,0);
+  // IWRAM 0x03000010 = 金手指測試位址（非 0 時方塊變大/變色由程式讀取）
+  branch(0xE,"staticDraw");
+  label("mainLoop");
+  // 等待 VBlank 開始：先等 VCOUNT<160，再等 >=160
+  ldrLit(0,0x04000006);
+  label("waitNotVblank");ldrh(1,0,0);cmpImm(1,160);branch(0xA,"waitNotVblank"); // bge
+  label("waitVblank");ldrh(1,0,0);cmpImm(1,160);branch(0xB,"waitVblank");       // blt
+  // 擦除舊方塊（以背景漸層色重畫 16x16）
+  movImm(12,0);
+  label("eraseY");
+  cmpImm(12,16);branch(0xA,"eraseDone");
+  movImm(1,0);
+  label("eraseX");
+  cmpImm(1,16);branch(0xA,"eraseNextY");
+  addReg(2,5,12);ldrLit(3,240);mul(2,2,3);
+  addReg(2,2,4);addReg(2,2,1);
+  emit(0xE1A0B5A2);addImm(11,11,6);
+  emit(0xE1A0B50B);addImm(11,11,0x44);
+  lslImm(2,2,1);ldrLit(0,0x06000000);addReg(0,0,2);
+  strh(11,0,0);
+  addImm(1,1,1);branch(0xE,"eraseX");
+  label("eraseNextY");
+  addImm(12,12,1);branch(0xE,"eraseY");
+  label("eraseDone");
+  // 讀按鍵 r1（active low）
+  ldrLit(0,0x04000130);ldrh(1,0,0);
+  // 移動：Right bit4 / Left bit5 / Up bit6 / Down bit7
+  tstImm(1,0x10);branch(0x1,"skipRight");addImm(4,4,2);label("skipRight");
+  tstImm(1,0x20);branch(0x1,"skipLeft");subImm(4,4,2);label("skipLeft");
+  tstImm(1,0x40);branch(0x1,"skipUp");subImm(5,5,2);label("skipUp");
+  tstImm(1,0x80);branch(0x1,"skipDown");addImm(5,5,2);label("skipDown");
+  // 夾住範圍 x:0..224 y:0..144（用 cmp + 條件 mov）
+  cmpImm(4,0);emit(0xB3A04000);              // movlt r4,#0
+  ldrLit(2,224);cmpReg(4,2);movReg(0,2);emit(0xC1A04000); // movgt r4,r0
+  cmpImm(5,0);emit(0xB3A05000);              // movlt r5,#0
+  ldrLit(2,144);cmpReg(5,2);movReg(0,2);emit(0xC1A05000); // movgt r5,r0
+  // A 鍵邊緣觸發換色：pressed = ~keys & prevKeys 的 bit0
+  movReg(2,1);emit(0xE1E02002);              // mvn r2,r2
+  emit(0xE0022007);                          // and r2,r2,r7
+  tstImm(2,0x01);branch(0x0,"skipColor");addImm(6,6,1);label("skipColor");
+  movReg(7,1);                               // prevKeys = keys
+  branch(0xE,"squareDraw");
+  label("staticDraw");
+  // ---- 繪製背景（Mode 3 framebuffer 0x06000000，240x160）----
+  ldrLit(0,0x06000000);
+  movImm(1,0);                               // pixel index
+  ldrLit(9,240*160);
+  label("bgLoop");
+  // 漸層：color = 0x1000 + (index>>8) 近似藍紫漸層
+  emit(0xE1A02C21);                          // mov r2,r1,lsr #24? 改用下方
+  code.pop();
+  emit(0xE1A025A1);                          // mov r2,r1,lsr #11（0..18）
+  addImm(2,2,6);
+  emit(0xE1A02502);                          // mov r2,r2,lsl #10（藍色通道）
+  addImm(2,2,0x44);                         // 紅 4 + 綠 2
+  // 星點：index & 0x3FF == 0 時畫白點
+  ldrLit(3,0x3FF);emit(0xE0013003);          // and r3,r1,r3
+  cmpImm(3,0);branch(0x1,"notStar");ldrLit(2,0x7FFF);label("notStar");
+  strh(2,0,0);
+  addImm(0,0,2);addImm(1,1,1);
+  cmpReg(1,9);branch(0xB,"bgLoop");          // blt
+  // ---- 畫標題文字像素（座標表在 ROM 資料區）----
+  ldrLit(10,0);                              // 佔位：文字表位址（下方修正 literal）
+  const textAddrFix=literals[literals.length-1];
+  ldrh(9,10,0);                              // 像素數
+  addImm(10,10,2);
+  movImm(1,0);
+  label("textLoop");
+  cmpReg(1,9);branch(0xA,"textDone");
+  ldrh(2,10,0);addImm(10,10,2);              // framebuffer offset（像素）
+  lslImm(2,2,1);                             // *2 bytes
+  ldrLit(0,0x06000000);addReg(0,0,2);
+  ldrLit(3,0x7FFF);strh(3,0,0);
+  addImm(1,1,1);branch(0xE,"textLoop");
+  label("textDone");
+  branch(0xE,"bootDraw");
+  label("squareDraw");
+  // ---- 畫方塊 16x16（顏色依 r6 查表；金手指位址 0x03000010 非 0 時改用該值當顏色）----
+  ldrLit(10,0);
+  const colorAddrFix=literals[literals.length-1];
+  andImm(2,6,7);lslImm(2,2,2);addReg(10,10,2);
+  ldrh(11,10,0);                             // r11 = 方塊顏色
+  ldrLit(0,0x03000010);ldrh(2,0,0);cmpImm(2,0);
+  branch(0x0,"useTableColor");movReg(11,2);label("useTableColor");
+  movImm(12,0);                              // dy
+  label("sqY");
+  cmpImm(12,16);branch(0xA,"sqDone");
+  movImm(1,0);                               // dx
+  label("sqX");
+  cmpImm(1,16);branch(0xA,"sqNextY");
+  addReg(2,5,12);                            // y+dy
+  ldrLit(3,240);mul(2,2,3);                  // *(240)
+  addReg(2,2,4);addReg(2,2,1);               // +x+dx
+  lslImm(2,2,1);
+  ldrLit(0,0x06000000);addReg(0,0,2);
+  strh(11,0,0);
+  addImm(1,1,1);branch(0xE,"sqX");
+  label("sqNextY");
+  addImm(12,12,1);branch(0xE,"sqY");
+  label("sqDone");
+  // 開機次數以小方塊列顯示在左上角（r8 個白點）
+  label("bootDraw");
+  movImm(1,0);
+  label("bootLoop");
+  cmpReg(1,8);branch(0xA,"bootDone");
+  lslImm(2,1,1);ldrLit(0,0x06000000);addReg(0,0,2);
+  ldrLit(3,0x03FF);strh(3,0,0);
+  addImm(1,1,1);branch(0xE,"bootLoop");
+  label("bootDone");
+  branch(0xE,"mainLoop");
+
+  // literal pool
+  const poolStart=code.length*4;
+  const poolAddr={};
+  for(const lit of literals){
+    const key=lit.val;
+    if(poolAddr[key]===undefined){
+      poolAddr[key]=code.length*4;
+      emit(lit.val);
+    }
+    const pc=lit.idx*4+8;
+    const off=poolAddr[key]-pc;
+    code[lit.idx]=(0xE59F0000|(lit.rd<<12)|(off&0xFFF))>>>0;
+  }
+  // 顏色表
+  const colorTableAddr=code.length*4;
+  for(const c of [0x001F,0x03E0,0x7C00,0x03FF,0x7C1F,0x7FE0,0x7FFF,0x4210]){
+    emit(c|(c<<16)); // 兩份半字，方便對齊讀取
+    code.pop();emit(c); // 以 32bit 槽存一個顏色（讀半字取低位）
+  }
+  // 文字像素座標表："GBA DEMO" 5x7 字型，置於 (58,18)，放大 2 倍
+  const font={
+    G:["01110","10001","10000","10111","10001","10001","01110"],
+    B:["11110","10001","10001","11110","10001","10001","11110"],
+    A:["01110","10001","10001","11111","10001","10001","10001"],
+    D:["11100","10010","10001","10001","10001","10010","11100"],
+    E:["11111","10000","10000","11110","10000","10000","11111"],
+    M:["10001","11011","10101","10101","10001","10001","10001"],
+    O:["01110","10001","10001","10001","10001","10001","01110"],
+    " ":["00000","00000","00000","00000","00000","00000","00000"]
+  };
+  const text="GBA DEMO";
+  const pixels=[];
+  let cx=52;
+  for(const ch of text){
+    const glyph=font[ch]||font[" "];
+    for(let row=0;row<7;row++)for(let col=0;col<5;col++){
+      if(glyph[row][col]==="1"){
+        for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+          pixels.push((16+row*2+dy)*240+(cx+col*2+dx));
+        }
+      }
+    }
+    cx+=14;
+  }
+  const textTableAddr=code.length*4;
+  // 半字表：先數量，再座標；打包進 32bit 字
+  const halfwords=[pixels.length,...pixels];
+  for(let i=0;i<halfwords.length;i+=2){
+    emit((halfwords[i]&0xFFFF)|(((halfwords[i+1]||0)&0xFFFF)<<16));
+  }
+  // 修正文字表/顏色表 literal（ROM 位址 = 0x08000000 + offset）
+  const fixLiteral=(fix,addr)=>{
+    // 在 pool 中新增一格並改寫指令
+    const poolOff=code.length*4;
+    emit(addr>>>0);
+    const pc=fix.idx*4+8;
+    code[fix.idx]=(0xE59F0000|(fix.rd<<12)|((poolOff-pc)&0xFFF))>>>0;
+  };
+  fixLiteral(textAddrFix,0x08000000+textTableAddr);
+  fixLiteral(colorAddrFix,0x08000000+colorTableAddr);
+  // 分支修正
+  for(const f of fixups){
+    const target=labels[f.name];
+    const pc=f.idx*4+8;
+    let off=(target-pc)>>2;
+    code[f.idx]=((f.cond<<28)|(0x0A<<24)|(f.link?0x01000000:0)|(off&0xFFFFFF))>>>0;
+  }
+  // 組裝 ROM（32KB）
+  const rom=new Uint8Array(0x8000);
+  const dv=new DataView(rom.buffer);
+  for(let i=0;i<code.length;i++)dv.setUint32(i*4,code[i],true);
+  // 標頭
+  const title="WF GBA DEMO ";
+  for(let i=0;i<12;i++)rom[0xA0+i]=title.charCodeAt(i)||0;
+  const gameCode="WFDE";
+  for(let i=0;i<4;i++)rom[0xAC+i]=gameCode.charCodeAt(i);
+  rom[0xB0]=0x30;rom[0xB1]=0x31; // maker "01"
+  rom[0xB2]=0x96;rom[0xB3]=0;rom[0xB4]=0;rom[0xBC]=0;
+  let chk=0;
+  for(let i=0xA0;i<=0xBC;i++)chk=(chk-rom[i])&0xFF;
+  rom[0xBD]=((chk-0x19)&0xFF);
+  // 存檔類型字串，讓偵測走 SRAM
+  const sramTag="SRAM_V113";
+  const tagOff=0x4000;
+  for(let i=0;i<sramTag.length;i++)rom[tagOff+i]=sramTag.charCodeAt(i);
+  return rom;
+}
+
+/* ---------- ZIP 解析（自行解析 + DecompressionStream） ---------- */
+async function extractRomFromZip(buf){
+  const u8=new Uint8Array(buf);
+  const dv=new DataView(buf);
+  // 找 End Of Central Directory
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-22-65536);i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0)throw new Error("不是有效的 ZIP 檔案");
+  const count=dv.getUint16(eocd+10,true);
+  let cdOff=dv.getUint32(eocd+16,true);
+  const entries=[];
+  for(let n=0;n<count;n++){
+    if(dv.getUint32(cdOff,true)!==0x02014b50)break;
+    const method=dv.getUint16(cdOff+10,true);
+    const compSize=dv.getUint32(cdOff+20,true);
+    const nameLen=dv.getUint16(cdOff+28,true);
+    const extraLen=dv.getUint16(cdOff+30,true);
+    const commentLen=dv.getUint16(cdOff+32,true);
+    const localOff=dv.getUint32(cdOff+42,true);
+    const name=new TextDecoder().decode(u8.subarray(cdOff+46,cdOff+46+nameLen));
+    entries.push({name,method,compSize,localOff});
+    cdOff+=46+nameLen+extraLen+commentLen;
+  }
+  const roms=entries.filter(e=>/\.(gba|agb)$/i.test(e.name));
+  if(!roms.length)throw new Error("ZIP 裡找不到 .gba 遊戲檔案");
+  roms.sort((a,b)=>b.compSize-a.compSize);
+  const entry=roms[0];
+  const lo=entry.localOff;
+  if(dv.getUint32(lo,true)!==0x04034b50)throw new Error("ZIP 本地標頭損壞");
+  const lNameLen=dv.getUint16(lo+26,true),lExtraLen=dv.getUint16(lo+28,true);
+  const dataStart=lo+30+lNameLen+lExtraLen;
+  const comp=u8.subarray(dataStart,dataStart+entry.compSize);
+  if(entry.method===0)return {bytes:comp.slice(),name:entry.name};
+  if(entry.method===8){
+    if(typeof DecompressionStream==="undefined")throw new Error("此瀏覽器不支援 ZIP 解壓，請先解壓出 .gba 再載入");
+    const stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const out=await new Response(stream).arrayBuffer();
+    return {bytes:new Uint8Array(out),name:entry.name};
+  }
+  throw new Error("不支援的 ZIP 壓縮方式（method "+entry.method+"）");
+}
+</script>
+<script>
+"use strict";
+(function(){
+  const $=id=>document.getElementById(id);
+  const gba=new GBA();
+  const canvas=$("lcd"),ctx=canvas.getContext("2d");
+  const imageData=new ImageData(gba.frame,240,160);
+  let speed=1,paused=false,soundOn=false,autoPaused=false;
+  let cheats=[]; // {id,name,code,enabled}
+  let toastTimer=null;
+
+  function toast(msg,ms){
+    const el=$("toast");el.textContent=msg;el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>el.classList.remove("show"),ms||3200);
+  }
+  const store={
+    get(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+    set(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}},
+    del(k){try{localStorage.removeItem(k);}catch(e){}}
+  };
+  const batteryKey=()=>gba.gameCode?"wf_gba_battery_"+gba.gameCode:null;
+  const cheatKey=()=>gba.gameCode?"wf_gba_cheats_"+gba.gameCode:null;
+  const stateKey=slot=>"wf_gba_state_"+gba.gameCode+"_"+slot;
+  const saveTypeName=()=>({
+    SRAM:"SRAM（32KB）",FLASH64:"Flash（64KB）",FLASH128:"Flash（128KB）",EEPROM:"EEPROM"
+  }[gba.saveType]||gba.saveType);
+
+  function saveBattery(silent){
+    if(!gba.running||!gba.gameCode)return true;
+    const ok=store.set(batteryKey(),b64encode(gba.getBatterySave()));
+    if(ok)gba.saveDirty=false;
+    else if(!silent)toast("⚠️ localStorage 配額不足，電池存檔無法寫入。請匯出 .sav 備份或清除其他存檔。",5200);
+    return ok;
+  }
+  function loadBattery(){
+    const raw=store.get(batteryKey());
+    if(raw){
+      try{gba.setBatterySave(b64decode(raw));return true;}
+      catch(e){return false;}
+    }
+    return false;
+  }
+  function refreshCheatOps(){
+    gba.cheatOps=[];
+    for(const c of cheats){
+      if(!c.enabled)continue;
+      const parsed=parseCheatLines(c.code);
+      gba.cheatOps.push.apply(gba.cheatOps,parsed.ops);
+    }
+  }
+  function persistCheats(){
+    if(cheatKey())store.set(cheatKey(),JSON.stringify(cheats));
+  }
+  function loadCheats(){
+    cheats=[];
+    const raw=cheatKey()?store.get(cheatKey()):null;
+    if(raw){try{cheats=JSON.parse(raw)||[];}catch(e){cheats=[];}}
+    refreshCheatOps();renderCheats();
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  function renderCheats(){
+    const list=$("cheatList");
+    $("cheatGameLabel").textContent="目前遊戲："+(gba.gameCode?gba.gameTitle+"（"+gba.gameCode+"）":"—");
+    if(!cheats.length){
+      list.innerHTML='<div class="empty">尚無金手指。新增後會依遊戲代碼保存，下次載入同一款遊戲自動帶出。</div>';
+      return;
+    }
+    list.innerHTML=cheats.map((c,i)=>
+      '<div class="cheat-item"><div class="meta"><div class="name">'+escapeHtml(c.name)+'</div>'+
+      '<div class="codes">'+escapeHtml(c.code).replace(/\n/g,"<br>")+'</div></div>'+
+      '<label class="switch"><input type="checkbox" data-cheat-toggle="'+i+'"'+(c.enabled?" checked":"")+'>啟用</label>'+
+      '<button class="sbtn danger" data-cheat-del="'+i+'">刪除</button></div>'
+    ).join("");
+    list.querySelectorAll("[data-cheat-toggle]").forEach(el=>{
+      el.addEventListener("change",()=>{
+        cheats[+el.dataset.cheatToggle].enabled=el.checked;
+        persistCheats();refreshCheatOps();
+        toast(el.checked?"金手指已啟用":"金手指已停用");
+      });
+    });
+    list.querySelectorAll("[data-cheat-del]").forEach(el=>{
+      el.addEventListener("click",()=>{
+        const removed=cheats.splice(+el.dataset.cheatDel,1)[0];
+        persistCheats();refreshCheatOps();renderCheats();
+        toast("已刪除金手指："+removed.name);
+      });
+    });
+  }
+  function stateMeta(slot){
+    const raw=store.get(stateKey(slot));
+    if(!raw)return null;
+    try{
+      const data=b64decode(raw.slice(0,4000));
+      const headerLen=new DataView(data.buffer,data.byteOffset).getUint32(0,true);
+      return JSON.parse(new TextDecoder().decode(data.subarray(4,4+headerLen)));
+    }catch(e){return {time:0};}
+  }
+  function renderSlots(){
+    const list=$("slotList");
+    let html="";
+    for(let slot=1;slot<=3;slot++){
+      const meta=gba.gameCode?stateMeta(slot):null;
+      const time=meta&&meta.time?new Date(meta.time).toLocaleString("zh-TW"):"（空）";
+      html+='<div class="slot"><div class="meta"><div class="name">即時存檔槽 '+slot+'</div>'+
+        '<div class="time">'+escapeHtml(time)+'</div></div>'+
+        '<button class="sbtn" data-slot-save="'+slot+'">存檔</button>'+
+        '<button class="sbtn" data-slot-load="'+slot+'"'+(meta?"":" disabled style=\"opacity:.45\"")+'>讀檔</button>'+
+        (meta?'<button class="sbtn danger" data-slot-del="'+slot+'">刪除</button>':"")+
+        '</div>';
+    }
+    list.innerHTML=html;
+    list.querySelectorAll("[data-slot-save]").forEach(el=>{
+      el.addEventListener("click",()=>{
+        if(!gba.running){toast("尚未載入遊戲");return;}
+        const slot=el.dataset.slotSave;
+        const ok=store.set(stateKey(slot),gba.serializeState());
+        if(ok){toast("已存入即時存檔槽 "+slot);renderSlots();}
+        else toast("⚠️ localStorage 配額不足，無法存入即時存檔。請刪除其他槽位或遊戲的存檔後再試。",5600);
+      });
+    });
+    list.querySelectorAll("[data-slot-load]").forEach(el=>{
+      el.addEventListener("click",()=>{
+        const slot=el.dataset.slotLoad;
+        const raw=store.get(stateKey(slot));
+        if(!raw){toast("槽位 "+slot+" 是空的");return;}
+        try{
+          gba.deserializeState(raw);
+          paused=false;updatePauseUI();flushAudio();resumeAudio();
+          toast("已讀取即時存檔槽 "+slot);
+        }catch(e){toast("讀檔失敗："+e.message);}
+      });
+    });
+    list.querySelectorAll("[data-slot-del]").forEach(el=>{
+      el.addEventListener("click",()=>{
+        store.del(stateKey(el.dataset.slotDel));
+        renderSlots();toast("已刪除即時存檔槽 "+el.dataset.slotDel);
+      });
+    });
+  }
+  function updateStatus(){
+    $("pillState").textContent=!gba.running?"未開機":(paused?"暫停中":"運行中");
+    $("pillPower").classList.toggle("on",gba.running&&!paused);
+    $("pillGame").innerHTML=gba.running
+      ?"<b>"+escapeHtml(gba.gameTitle)+"</b> · "+escapeHtml(gba.gameCode)
+      :"尚未載入遊戲";
+    $("powerLed").className="power"+(gba.running?(paused?" paused":" on"):"");
+    $("saveTypeLabel").textContent="存檔類型："+(gba.running?saveTypeName()+" · 遊戲代碼 "+gba.gameCode:"—");
+  }
+  function updatePauseUI(){
+    $("btnPause").textContent=paused?"▶ 繼續":"⏸ 暫停";
+    $("btnPause").setAttribute("aria-pressed",paused?"true":"false");
+    updateStatus();
+  }
+  function startGame(bytes,name){
+    if(gba.running&&gba.saveDirty)saveBattery(true);
+    const info=gba.loadROM(bytes,name);
+    const hadSave=loadBattery();
+    loadCheats();renderSlots();
+    paused=false;updatePauseUI();updateStatus();flushAudio();resumeAudio();
+    let msg="已載入「"+info.title+"」（"+info.code+"）· "+saveTypeName();
+    if(hadSave)msg+=" · 已接續電池存檔";
+    if(!info.headerOk)msg+=" · ⚠️ ROM 標頭檢查碼異常，可能不是標準 GBA ROM";
+    toast(msg,4200);
+    return info;
+  }
+  async function loadFile(file){
+    try{
+      const buf=await file.arrayBuffer();
+      if(/\.zip$/i.test(file.name)){
+        const extracted=await extractRomFromZip(buf);
+        startGame(extracted.bytes,extracted.name);
+      }else{
+        startGame(new Uint8Array(buf),file.name);
+      }
+    }catch(e){
+      toast("載入失敗："+e.message,5200);
+    }
+  }
+  function loadDemo(){
+    startGame(makeDemoROM(),"WF_GBA_DEMO.gba");
+  }
+
+  /* ---------- 工具列 ---------- */
+  $("btnLoad").addEventListener("click",()=>$("fileRom").click());
+  $("fileRom").addEventListener("change",e=>{
+    if(e.target.files[0])loadFile(e.target.files[0]);
+    e.target.value="";
+  });
+  $("btnDemo").addEventListener("click",loadDemo);
+  $("btnPause").addEventListener("click",()=>{
+    if(!gba.running){toast("尚未載入遊戲");return;}
+    paused=!paused;updatePauseUI();
+    flushAudio();
+    if(paused)saveBattery(true);else resumeAudio();
+  });
+  $("btnReset").addEventListener("click",()=>{
+    if(!gba.running){toast("尚未載入遊戲");return;}
+    if(gba.saveDirty)saveBattery(true);
+    const save=gba.getBatterySave();
+    gba.reset();gba.setBatterySave(save);
+    paused=false;updatePauseUI();flushAudio();resumeAudio();
+    toast("已重置主機（電池存檔保留）");
+  });
+  $("btnSpeed").addEventListener("click",()=>{
+    speed=speed===1?2:(speed===2?4:1);
+    flushAudio();
+    $("btnSpeed").textContent="速度 ×"+speed;
+    toast("遊戲速度 ×"+speed);
+  });
+  $("btnFull").addEventListener("click",async()=>{
+    try{
+      if(document.fullscreenElement){
+        await document.exitFullscreen();
+        try{screen.orientation.unlock();}catch(e){}
+      }else{
+        await $("stage").requestFullscreen();
+        try{await screen.orientation.lock("landscape");}catch(e){}
+      }
+    }catch(e){toast("此環境不支援全螢幕");}
+  });
+  document.querySelectorAll(".swatch").forEach(el=>{
+    el.addEventListener("click",()=>{
+      $("gbaBody").dataset.color=el.dataset.color;
+      document.querySelectorAll(".swatch").forEach(s=>s.setAttribute("aria-pressed",s===el?"true":"false"));
+    });
+  });
+
+  /* ---------- 金手指新增 ---------- */
+  $("btnAddCheat").addEventListener("click",()=>{
+    if(!gba.gameCode){toast("請先載入遊戲，金手指會依遊戲代碼保存");return;}
+    const name=$("cheatName").value.trim()||"未命名金手指";
+    const code=$("cheatCode").value.trim();
+    if(!code){toast("請輸入金手指代碼");return;}
+    const parsed=parseCheatLines(code);
+    if(!parsed.ops.length){
+      toast("⚠️ "+(parsed.errors[0]||"代碼格式不正確"),5600);return;
+    }
+    cheats.push({id:Date.now(),name,code:code.toUpperCase(),enabled:true});
+    persistCheats();refreshCheatOps();renderCheats();
+    $("cheatName").value="";$("cheatCode").value="";
+    if(parsed.errors.length)toast("已新增，但有 "+parsed.errors.length+" 行無法辨識："+parsed.errors[0],5600);
+    else toast("金手指「"+name+"」已新增並啟用");
+  });
+
+  /* ---------- 存檔匯出/匯入/清除 ---------- */
+  $("btnExportSav").addEventListener("click",()=>{
+    if(!gba.running){toast("尚未載入遊戲");return;}
+    saveBattery(true);
+    const blob=new Blob([gba.getBatterySave()],{type:"application/octet-stream"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=(gba.gameCode||"gba")+".sav";
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast("已匯出 "+a.download);
+  });
+  $("btnImportSav").addEventListener("click",()=>{
+    if(!gba.running){toast("請先載入對應遊戲再匯入 .sav");return;}
+    $("fileSav").click();
+  });
+  $("fileSav").addEventListener("change",async e=>{
+    const file=e.target.files[0];e.target.value="";
+    if(!file)return;
+    try{
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      gba.setBatterySave(bytes);
+      gba.saveDirty=true;saveBattery(true);
+      toast("已匯入電池存檔（"+bytes.length+" bytes），重置或重新載入遊戲後生效");
+    }catch(err){toast("匯入失敗："+err.message);}
+  });
+  let clearArmed=false,clearTimer=null;
+  $("btnClearSave").addEventListener("click",()=>{
+    if(!gba.gameCode){toast("尚未載入遊戲");return;}
+    if(!clearArmed){
+      clearArmed=true;
+      $("btnClearSave").textContent="確定清除？再按一次";
+      clearTimer=setTimeout(()=>{clearArmed=false;$("btnClearSave").textContent="清除電池存檔";},3500);
+      return;
+    }
+    clearTimeout(clearTimer);clearArmed=false;
+    $("btnClearSave").textContent="清除電池存檔";
+    store.del(batteryKey());
+    gba.saveRam.fill(gba.saveType.startsWith("FLASH")?0xFF:0x00);
+    gba.saveDirty=false;
+    toast("已清除「"+gba.gameTitle+"」的電池存檔");
+  });
+
+  /* ---------- 拖放載入 ---------- */
+  const body=$("gbaBody");
+  ["dragenter","dragover"].forEach(ev=>document.addEventListener(ev,e=>{
+    e.preventDefault();body.classList.add("dragover");
+  }));
+  ["dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>{
+    e.preventDefault();
+    if(ev==="drop"||e.target===document.documentElement)body.classList.remove("dragover");
+  }));
+  document.addEventListener("drop",e=>{
+    body.classList.remove("dragover");
+    const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(file)loadFile(file);
+  });
+
+  /* ---------- 鍵盤 ---------- */
+  const keyMap={
+    ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",
+    KeyW:"up",KeyS:"down",KeyA:"left",KeyD:"right",
+    KeyX:"a",KeyK:"a",KeyZ:"b",KeyJ:"b",
+    KeyQ:"l",KeyE:"r",Enter:"start",ShiftLeft:"select",ShiftRight:"select"
+  };
+  document.addEventListener("keydown",e=>{
+    const tag=(e.target&&e.target.tagName)||"";
+    if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+    if(e.code==="KeyP"&&!e.repeat){$("btnPause").click();return;}
+    const name=keyMap[e.code];
+    if(name){e.preventDefault();gba.setKey(name,true);reflectKey(name,true);}
+  });
+  document.addEventListener("keyup",e=>{
+    const name=keyMap[e.code];
+    if(name){e.preventDefault();gba.setKey(name,false);reflectKey(name,false);}
+  });
+  function reflectKey(name,down){
+    document.querySelectorAll('[data-key="'+name+'"]').forEach(el=>{
+      el.classList.toggle("pressed",down);
+    });
+    updateDpadVisual();
+  }
+  function updateDpadVisual(){
+    const dirs=[];
+    if(gba.keys&(1<<KEY_BITS.up))dirs.push("up");
+    if(gba.keys&(1<<KEY_BITS.down))dirs.push("down");
+    if(gba.keys&(1<<KEY_BITS.left))dirs.push("left");
+    if(gba.keys&(1<<KEY_BITS.right))dirs.push("right");
+    $("dpad").dataset.dir=dirs.join(" ");
+  }
+
+  /* ---------- 觸控按鈕（多點觸控） ---------- */
+  document.querySelectorAll("[data-key]").forEach(el=>{
+    const name=el.dataset.key;
+    const pointers=new Set();
+    const press=e=>{
+      e.preventDefault();
+      try{el.setPointerCapture(e.pointerId);}catch(err){}
+      pointers.add(e.pointerId);
+      gba.setKey(name,true);el.classList.add("pressed");
+      resumeAudio();
+    };
+    const release=e=>{
+      pointers.delete(e.pointerId);
+      if(!pointers.size){gba.setKey(name,false);el.classList.remove("pressed");}
+    };
+    el.addEventListener("pointerdown",press);
+    el.addEventListener("pointerup",release);
+    el.addEventListener("pointercancel",release);
+    el.addEventListener("contextmenu",e=>e.preventDefault());
+  });
+  // 十字鍵：依觸控位置判斷方向（支援斜向滑動）
+  const dpadZone=$("dpadZone");
+  let dpadPointer=null;
+  function dpadUpdate(e){
+    const rect=dpadZone.getBoundingClientRect();
+    const dx=(e.clientX-(rect.left+rect.width/2))/(rect.width/2);
+    const dy=(e.clientY-(rect.top+rect.height/2))/(rect.height/2);
+    const dead=0.18;
+    gba.setKey("left",dx<-dead);gba.setKey("right",dx>dead);
+    gba.setKey("up",dy<-dead);gba.setKey("down",dy>dead);
+    updateDpadVisual();
+  }
+  function dpadClear(){
+    ["left","right","up","down"].forEach(k=>gba.setKey(k,false));
+    dpadPointer=null;updateDpadVisual();
+  }
+  dpadZone.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    dpadPointer=e.pointerId;
+    try{dpadZone.setPointerCapture(e.pointerId);}catch(err){}
+    dpadUpdate(e);resumeAudio();
+  });
+  dpadZone.addEventListener("pointermove",e=>{
+    if(e.pointerId===dpadPointer)dpadUpdate(e);
+  });
+  ["pointerup","pointercancel"].forEach(ev=>dpadZone.addEventListener(ev,e=>{
+    if(e.pointerId===dpadPointer)dpadClear();
+  }));
+  dpadZone.addEventListener("contextmenu",e=>e.preventDefault());
+
+  /* ---------- 音效（PSG + DirectSound 已在核心混成同一條取樣串流） ---------- */
+  let audioCtx=null,masterGain=null,dsGain=null,nextDsTime=0,dsSources=[];
+  function resumeAudio(){
+    if(soundOn&&audioCtx&&audioCtx.state==="suspended"&&!paused&&!document.hidden)audioCtx.resume();
+  }
+  function initAudio(){
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    masterGain=audioCtx.createGain();masterGain.gain.value=0.7;
+    // 壓縮器防 PSG+DirectSound 疊加削波
+    const comp=audioCtx.createDynamicsCompressor();
+    comp.threshold.value=-12;comp.knee.value=18;comp.ratio.value=6;
+    comp.attack.value=0.003;comp.release.value=0.18;
+    masterGain.connect(comp);comp.connect(audioCtx.destination);
+    dsGain=audioCtx.createGain();dsGain.gain.value=0.9;dsGain.connect(masterGain);
+    nextDsTime=0;dsSources=[];
+  }
+  function stopDsSources(){
+    for(const src of dsSources){try{src.onended=null;src.stop();}catch(e){}}
+    dsSources=[];
+  }
+  /* 清掉已排程與未排程的音訊：暫停/切分頁/換遊戲/變速時呼叫，
+     避免舊音訊在恢復後與新音訊重疊（聽起來像兩段音樂）或變成雜音。 */
+  function flushAudio(){
+    gba.dsOut.length=0;nextDsTime=0;stopDsSources();
+  }
+  function pumpDirectSound(){
+    if(!audioCtx||!dsGain)return;
+    const q=gba.dsOut;
+    if(!soundOn){q.length=0;nextDsTime=0;return;}
+    // 累積約 512 組立體聲樣本（約 16ms）再排程，延遲低又不碎片化
+    if(q.length<1024)return;
+    // 佇列積壓過多（卡頓後追幀）時丟棄最舊的，只留最新約 0.25 秒，
+    // 避免延遲越積越大、聲音跟畫面脫節
+    if(q.length>16384)q.splice(0,q.length-16384);
+    const pairs=q.length>>1;
+    const buffer=audioCtx.createBuffer(2,pairs,gba.dsRate||32768);
+    const L=buffer.getChannelData(0),R=buffer.getChannelData(1);
+    // 軟削波：PSG+DirectSound 疊加偶爾超過 1.0，硬切會產生雜音
+    const sc=v=>v>0.9?0.9+0.1*Math.tanh((v-0.9)/0.1):v<-0.9?-0.9-0.1*Math.tanh((-v-0.9)/0.1):v;
+    for(let i=0;i<pairs;i++){L[i]=sc(q[i*2]);R[i]=sc(q[i*2+1]);}
+    q.length=0;
+    const now=audioCtx.currentTime;
+    // 已排程音訊領先太多（追幀/時鐘漂移）：先停掉舊排程再重新同步，
+    // 絕不直接把新緩衝排在舊緩衝同時間重疊播放（舊版會變兩段音樂疊播）
+    if(nextDsTime>now+0.35){stopDsSources();nextDsTime=0;}
+    if(nextDsTime<now+0.03)nextDsTime=now+0.04;
+    const src=audioCtx.createBufferSource();
+    src.buffer=buffer;
+    src.playbackRate.value=speed||1;
+    src.connect(dsGain);
+    src.onended=()=>{const i=dsSources.indexOf(src);if(i>=0)dsSources.splice(i,1);};
+    dsSources.push(src);
+    src.start(nextDsTime);
+    nextDsTime+=buffer.duration/(speed||1);
+  }
+  function updateAudio(){
+    if(!soundOn||!audioCtx){gba.dsOut.length=0;return;}
+    pumpDirectSound();
+  }
+  $("btnSound").addEventListener("click",()=>{
+    soundOn=!soundOn;
+    $("btnSound").textContent=soundOn?"🔊 音效":"🔇 音效";
+    $("btnSound").setAttribute("aria-pressed",soundOn?"true":"false");
+    if(soundOn){
+      if(!audioCtx)initAudio();
+      flushAudio();
+      if(!paused)audioCtx.resume();
+      toast("音效已開啟（PSG + DirectSound 同步混音）");
+    }else if(audioCtx){
+      flushAudio();
+      audioCtx.suspend();
+    }
+  });
+
+  /* ---------- 主迴圈 ---------- */
+  let lastTime=performance.now(),accumulator=0;
+  let fpsFrames=0,fpsTime=performance.now(),saveCheckTime=performance.now();
+  const FRAME_MS=1000/59.7275;
+  function loop(now){
+    requestAnimationFrame(loop);
+    let elapsed=now-lastTime;lastTime=now;
+    if(elapsed>250)elapsed=250;
+    if(gba.running&&!paused){
+      accumulator+=elapsed*speed;
+      let frames=0;
+      while(accumulator>=FRAME_MS&&frames<8){
+        gba.runFrame();
+        accumulator-=FRAME_MS;frames++;fpsFrames++;
+      }
+      if(frames===8)accumulator=0;
+      if(frames>0){
+        ctx.putImageData(imageData,0,0);
+        updateAudio();
+      }
+    }
+    if(now-fpsTime>=500){
+      const fps=Math.round(fpsFrames*1000/(now-fpsTime));
+      $("pillFps").textContent=(gba.running&&!paused?fps:0)+" FPS";
+      fpsFrames=0;fpsTime=now;
+    }
+    if(now-saveCheckTime>=2000){
+      saveCheckTime=now;
+      if(gba.saveDirty)saveBattery(true);
+    }
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      if(gba.saveDirty)saveBattery(true);
+      if(gba.running&&!paused){paused=true;autoPaused=true;updatePauseUI();}
+      // 切分頁立刻停掉已排程音訊並凍結音訊時鐘：舊版 PSG 振盪器在背景
+      // 以最後頻率/音量繼續響、DirectSound 緩衝播完後只剩雜音
+      flushAudio();
+      if(audioCtx&&audioCtx.state==="running")audioCtx.suspend();
+    }else{
+      flushAudio();
+      lastTime=performance.now();accumulator=0;
+      if(autoPaused){
+        paused=false;autoPaused=false;updatePauseUI();
+      }
+      resumeAudio();
+    }
+  });
+  window.addEventListener("pagehide",()=>{
+    flushAudio();
+    if(audioCtx&&audioCtx.state==="running")audioCtx.suspend();
+  });
+  window.addEventListener("beforeunload",()=>{if(gba.saveDirty)saveBattery(true);});
+
+  // 開機畫面 + 自動載入示範 ROM，讓使用者立刻能驗證核心
+  ctx.fillStyle="#0a0a18";ctx.fillRect(0,0,240,160);
+  loadDemo();
+  updateStatus();
+  requestAnimationFrame(loop);
+
+  // 供驗證/除錯使用
+  window.WFGBA={gba,loadDemo,startGame,parseCheatLines,makeDemoROM,
+    getCheats:()=>cheats,saveBattery};
+})();
+</script>
+</body>
+</html>
