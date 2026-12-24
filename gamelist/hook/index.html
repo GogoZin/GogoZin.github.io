@@ -149,6 +149,7 @@ select{background:#120a04;color:#ffe9b8;border:1px solid #8a5a17;border-radius:9
  <div class="lobbybar"><h2>選台大廳（50 台）</h2>
   <label><input type="checkbox" id="onlyEmpty"> 只看空台</label>
   <label>排序 <select id="sortSel"><option value="n">機台編號</option><option value="since">未進 BONUS（多→少）</option><option value="rtpAsc">RTP（低→高）</option><option value="rtpDesc">RTP（高→低）</option></select></label>
+  <label>暱稱 <input id="nickInput" maxlength="16" placeholder="玩家" style="width:110px;padding:6px 8px;border-radius:8px;border:1px solid #8a5a17"></label>
   <button class="btn gold" id="quickSeat">快速入座</button>
   <button class="btn" id="refreshBtn">重新整理</button>
   <span id="lobbyStatus">載入機台中…</span>
@@ -268,6 +269,110 @@ async function loadMachines(){
   $('lobbyStatus').textContent='Worker 尚未註冊 HOOK，先以本機大廳運作（註冊後自動切換即時狀態）';}
  renderLobby();
 }
+
+/* ===== 多人選台同步（正式協定：join / heartbeat / spin-report / leave）=====
+   TASK-0071 修復：舊版只有 REST 讀大廳、沒有入座與每轉回報，
+   且 remote 時又跳過本機統計，導致線上機台轉數永遠 0。 */
+let ws=null,wsJoined=false,wsSeat=null,joinWanted=null,offlineMode=false;
+let pendingReports=[],heartbeatTimer=null,reconnectTimer=null,joinTimer=null,intentionalLeave=false;
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
+let playerId=lsGet('wf-player-id');
+if(!playerId){playerId='p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);lsSet('wf-player-id',playerId)}
+function playerName(){const v=($('nickInput')?.value||'').trim();return v||lsGet('wf-player-name')||'玩家'}
+function wsSend(o){if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}return false}
+function sendJoin(){
+ if(!joinWanted)return;
+ const token=lsGet('wf-token-'+GAME_CODE);
+ wsSend({type:'join',machine:joinWanted,playerId,playerName:playerName(),...(token?{token}:{})});
+}
+function startHeartbeat(){stopHeartbeat();heartbeatTimer=setInterval(()=>{
+ if(wsJoined&&wsSeat)wsSend({type:'heartbeat',machine:wsSeat});},5*60*1000)}
+function stopHeartbeat(){if(heartbeatTimer)clearInterval(heartbeatTimer);heartbeatTimer=null}
+function flushReports(){
+ if(!wsJoined||!wsSeat)return;
+ const keep=[];
+ for(const r of pendingReports){
+  if(r.machine===wsSeat){if(!wsSend({type:'spin-report',...r}))keep.push(r)}
+  else keep.push(r);
+ }
+ pendingReports=keep;
+}
+function queueSpinReport(r){
+ if(!r.machine)return;
+ if(wsJoined&&wsSeat===r.machine&&wsSend({type:'spin-report',...r}))return;
+ pendingReports.push(r);
+ if(pendingReports.length>200)pendingReports=pendingReports.slice(-200);
+}
+function connectWS(){
+ if(ws&&(ws.readyState===0||ws.readyState===1))return;
+ let sock;
+ try{sock=new WebSocket(WORKER.replace(/^http/,'ws')+'/ws/'+GAME_CODE)}
+ catch(e){if(!remote)offlineMode=true;return}
+ ws=sock;
+ sock.onopen=()=>{if(ws!==sock)return;sendJoin()};
+ sock.onmessage=ev=>{
+  if(ws!==sock)return;
+  let m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='state'&&Array.isArray(m.machines)&&m.machines.length){
+   machines=m.machines;remote=true;offlineMode=false;
+   if($('lobby').style.display!=='none'){
+    $('lobbyStatus').textContent='已連線多人選台 Worker（即時狀態）';renderLobby();
+   }
+  }else if(m.type==='joined'){
+   wsJoined=true;wsSeat=m.machine;joinWanted=m.machine;offlineMode=false;
+   if(m.token)lsSet('wf-token-'+GAME_CODE,m.token);
+   lsSet('wf-machine-'+GAME_CODE,m.machine);
+   if(joinTimer){clearInterval(joinTimer);joinTimer=null}
+   startHeartbeat();flushReports();
+   if(seat===m.machine&&!spinning){
+    setMsg('已入座 '+m.machine+'（機台紀錄同步中），按 SPIN 出航尋寶！');
+    if(freeLeft>0||autoLeft>0)setTimeout(()=>{if(!spinning)spin()},400);
+   }
+  }else if(m.type==='spin-ack'){
+   /* state 廣播會隨後更新大廳；此處不需處理 */
+  }else if(m.type==='error'){
+   if((m.code==='OCCUPIED'||m.code==='RESERVED')&&joinWanted&&!wsJoined){
+    const bad=joinWanted;joinWanted=null;seat=null;wsSeat=null;
+    pendingReports=pendingReports.filter(r=>r.machine!==bad);
+    if(joinTimer){clearInterval(joinTimer);joinTimer=null}
+    $('game').style.display='none';$('lobby').style.display='block';
+    $('seatPill').style.display='none';
+    $('lobbyStatus').textContent=bad+' '+(m.code==='RESERVED'?'保留中，請選其他空台':'已有人，請選其他空台');
+    loadMachines();
+   }else if(m.code==='NOT_OWNER'&&seat&&!intentionalLeave){
+    /* 連線身分遺失（例如保留到期）：重新入座，待送回報保留待 joined 後補送 */
+    wsJoined=false;wsSeat=null;joinWanted=seat;sendJoin();
+   }
+  }
+ };
+ sock.onclose=()=>{
+  if(ws!==sock)return;
+  ws=null;wsJoined=false;wsSeat=null;stopHeartbeat();
+  if(intentionalLeave||!joinWanted){
+   if(!remote)offlineMode=true;
+   return;
+  }
+  if(seat&&!spinning)setMsg('選台連線中斷，自動重連回座中…（紀錄會補送）');
+  clearTimeout(reconnectTimer);
+  reconnectTimer=setTimeout(()=>{connectWS()},2000);
+ };
+ sock.onerror=()=>{try{sock.close()}catch(e){}};
+}
+function joinSeat(id){
+ joinWanted=id;intentionalLeave=false;wsJoined=false;wsSeat=null;
+ connectWS();sendJoin();
+ if(joinTimer)clearInterval(joinTimer);
+ let tries=0;
+ joinTimer=setInterval(()=>{
+  if(wsJoined&&wsSeat===id){clearInterval(joinTimer);joinTimer=null;return}
+  if(++tries>20){clearInterval(joinTimer);joinTimer=null;
+   if(!remote){offlineMode=true;if(seat===id&&!spinning)setMsg('離線模式（本機紀錄），已入座 '+id+'，按 SPIN 出航尋寶！')}
+   else if(seat===id&&!spinning)setMsg('入座同步中，請稍候…（連不上可按離開回大廳）');
+   return}
+  connectWS();sendJoin();
+ },3000);
+}
 const THUMB_POS=['72% 42%','18% 30%','50% 55%','85% 35%','30% 65%','62% 25%'];
 function renderLobby(){
  let list=[...machines];
@@ -315,9 +420,11 @@ function syncBet(){$('betVal').textContent=fmt(totalBet());
 $('betMinus').onclick=()=>{if(!spinning&&freeLeft===0&&betIdx>0){betIdx--;syncBet();sfx.click(.92)}};
 $('betPlus').onclick=()=>{if(!spinning&&freeLeft===0&&betIdx<BETS.length-1){betIdx++;syncBet();sfx.click(1.08)}};
 function enterGame(id){seat=id;$('seatName').textContent=id;$('seatPill').style.display='';
+ const nick=($('nickInput')?.value||'').trim();if(nick)lsSet('wf-player-name',nick);
  $('lobby').style.display='none';$('game').style.display='block';window.scrollTo(0,0);
  fitStage();buildReels(randomGrid());syncBalance();syncBet();
- setMsg('已入座 '+id+'，按 SPIN 出航尋寶！');sfx.seat()}
+ joinSeat(id);
+ setMsg(offlineMode?'離線模式（本機紀錄），已入座 '+id+'，按 SPIN 出航尋寶！':'入座同步中… '+id);sfx.seat()}
 function setMsg(t){$('msg').textContent=t}
 /* ===== 抽樣與算分（純邏輯，嚴格左起） ===== */
 function draw(reel){const pool=[];for(const k in WEIGHTS){if(k==='wild'&&(reel===0||reel===4))continue;
@@ -450,6 +557,9 @@ function countUp(el,to,dur=700){const t0=performance.now();
 /* ===== 主流程 ===== */
 async function spin(){
  if(spinning)return;
+ if(seat&&!offlineMode&&!(wsJoined&&wsSeat===seat)){
+  setMsg('入座同步中，請稍候…（同步完成才能旋轉，確保機台紀錄正確）');
+  connectWS();sendJoin();return}
  const inFree=freeLeft>0,bet=totalBet();
  if(!inFree){if(balance<bet){setMsg('餘額不足，請調低投注（共用餘額與其他風火遊戲共用）');autoLeft=0;$('autoBtn').textContent='自動 ×0';return}
   balance-=bet;writeBalance(balance);syncBalance()}
@@ -479,10 +589,12 @@ async function spin(){
   const top=[...result.wins].sort((a,b)=>b.multPay-a.multPay)[0];
   setMsg(`贏分 ${fmt(win)}${top?`（${SYM[top.sym].name} ×${top.count}${top.mult>1?'・延展 ×'+top.mult:''}）`:''}${result.captainWild.length?'・船長整排轉 WILD 重算':''}${shipWin?'＋海盜船 '+fmt(shipWin):''}`);
  }else setMsg(inFree?'本場未中獎，繼續航行…':'未中獎，再轉一次尋寶！');
- if(seat&&!remote){const s=localStats(),st=s[seat]||{spins:0,totalBet:0,totalWin:0,spinsSinceBonus:0,bonusCount:0};
+ if(seat){const s=localStats(),st=s[seat]||{spins:0,totalBet:0,totalWin:0,spinsSinceBonus:0,bonusCount:0};
   st.spins++;st.totalBet+=inFree?0:bet;st.totalWin+=win;
   if(fgAward){st.spinsSinceBonus=0;st.bonusCount++}else st.spinsSinceBonus++;
-  s[seat]=st;saveLocalStats(s)}
+  s[seat]=st;saveLocalStats(s);
+  /* 每轉同步到選台 Worker（主遊戲與免費遊戲都算一轉；免費遊戲 bet=0） */
+  queueSpinReport({machine:seat,bet:inFree?0:bet,win,bonus:!!fgAward})}
  history.unshift(`${new Date().toLocaleTimeString('zh-TW',{hour12:false})} ${seat||''} 投注 ${fmt(inFree?0:bet)} 贏分 ${fmt(win)}${fgAward?' 觸發免費遊戲 '+fgAward+' 場':''}`);
  history=history.slice(0,30);renderHistory();
  if(inFree){freeLeft--;freeWin+=win}
@@ -506,7 +618,11 @@ $('autoBtn').onclick=()=>{autoLeft=autoLeft>0?0:25;$('autoBtn').textContent='自
 $('turboBtn').onclick=()=>{turbo=!turbo;$('turboBtn').textContent='極速 '+(turbo?'ON':'OFF');$('turboBtn').classList.toggle('on',turbo)};
 $('maxBetBtn').onclick=()=>{if(!spinning&&freeLeft===0){betIdx=BETS.length-1;syncBet()}};
 $('leaveBtn').onclick=()=>{if(spinning||freeLeft>0){setMsg('免費遊戲／轉動進行中，結束後才能離開');return}
- autoLeft=0;$('autoBtn').textContent='自動 ×0';seat=null;$('seatPill').style.display='none';
+ autoLeft=0;$('autoBtn').textContent='自動 ×0';
+ if(seat)wsSend({type:'leave',machine:seat});
+ intentionalLeave=true;joinWanted=null;wsJoined=false;wsSeat=null;stopHeartbeat();
+ if(joinTimer){clearInterval(joinTimer);joinTimer=null}
+ seat=null;$('seatPill').style.display='none';
  $('game').style.display='none';$('lobby').style.display='block';loadMachines()};
 addEventListener('keydown',e=>{if(e.code==='Space'&&seat&&!spinning){e.preventDefault();spin()}});
 /* ===== 玩法頁 ===== */
@@ -520,7 +636,10 @@ $('payBtn').onclick=()=>{$('payModal').style.display='flex'};
 $('closePay').onclick=()=>{$('payModal').style.display='none'};
 $('payModal').onclick=e=>{if(e.target.id==='payModal')e.target.style.display='none'};
 window.__HOOK__={evaluate,evalLines,LINES,SYM,WEIGHTS,enterGame,spin,fitStage,DESIGN,
- get state(){return{balance,seat,freeLeft,spinning}}};
-syncBalance();syncBet();loadMachines();
+ get state(){return{balance,seat,freeLeft,spinning,wsJoined,wsSeat,offlineMode,pendingReports:pendingReports.length}}};
+syncBalance();syncBet();
+if($('nickInput')){$('nickInput').value=lsGet('wf-player-name')||'';
+ $('nickInput').onchange=()=>{const v=$('nickInput').value.trim();if(v)lsSet('wf-player-name',v)}}
+loadMachines();connectWS();
 </script>
 </body></html>
