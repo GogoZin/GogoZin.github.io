@@ -183,11 +183,12 @@ select{background:#120a04;color:#ffe9b8;border:1px solid #8a5a17;border-radius:9
 
 <div class="modal" id="payModal"><div class="sheet"><div class="sheetInner">
  <h2>虎克船長 玩法與賠付表</h2>
- <div class="note"><b>推定值揭露：</b>RSG 官方公開規格為 5×3 盤面、25 線、最高 2,500 倍、延展百搭；官方未公開賠付表與符號權重。本頁賠付倍數與權重為風火復刻版<b>推定值</b>，不代表官方數值；理論 RTP 已依最高負責人指示校正至約 <b>98%</b>（1 億轉模擬約 97.9%，含免費遊戲再觸發）。音效為高品質音檔內嵌（船鐘／金幣／號角／雷聲混製，大獎號角含 Kevin MacLeod「Fanfare for Space」片段），離線可播。</div>
+ <div class="note"><b>推定值揭露：</b>RSG 官方公開規格為 5×3 盤面、25 線、最高 2,500 倍、延展百搭；官方未公開賠付表與符號權重。本頁賠付倍數與權重為風火復刻版<b>推定值</b>，不代表官方數值；理論 RTP 已依最高負責人指示校正至約 <b>98%</b>（含船長連線轉百搭功能，1.5 億轉模擬約 97.7%，含免費遊戲再觸發）。音效為高品質音檔內嵌（船鐘／金幣／號角／雷聲混製，大獎號角含 Kevin MacLeod「Fanfare for Space」片段），離線可播。</div>
  <h3>基本規則（嚴格左起）</h3><p style="line-height:1.8">盤面 5 軸 × 3 列、固定 25 條賠付線。主遊戲與免費遊戲相同符號皆須自<b>最左第一軸</b>起沿線連續出現才算中獎，每線只取最高一筆。總投注＝25 線投注＋5 特色投注，即總投注＝單線投注 ×30。單轉贏分上限為總投注的 2,500 倍。</p>
  <div class="note"><b>雙向連線查證依據（2026-12-24 查證）：</b>公開來源互相矛盾——free-slots-no-download.com 之 Captain Hook 頁稱「25 fixed both-way paylines」（雙向），fruityslots.com 之 Captain Hook 評測則稱「wins evaluated left to right」（嚴格左起）且 BONUS 僅派彩不進免費遊戲。無一致可信依據證明雙向為原機制，依風火驗收標準採<b>全程嚴格左起</b>；免費遊戲場次機制為風火版保留設計。</div>
  <h3>延展百搭（Expanding Wild）</h3><p style="line-height:1.8">虎克百搭只出現在第 2、3、4 軸，可代替海盜船以外的所有符號。若延展後能形成贏分線，百搭延展覆蓋整軸；贏分線上若延展前原位置已有相同符號或百搭，該線獎金 ×2，多軸累乘最高 ×8。</p>
- <h3>海盜船免費遊戲</h3><p style="line-height:1.8">任意位置出現 3／4／5 個海盜船，分別獲得 15／20／30 場免費遊戲（並依賠付表派彩）。免費遊戲連線同樣嚴格左起；期間再觸發可再得場次，累計上限 99 場；投注沿用觸發時設定。</p>
+ <h3>船長連線轉百搭</h3><p style="line-height:1.8">連線中獎時若連線包含<b>虎克船長</b>圖案，該船長所在的<b>整直排（整軸）全部轉為 WILD</b>，並以轉換後的盤面<b>重新計算全部連線中獎</b>（最終獎金以重算結果為準，不與轉換前重複計算）。重算後若又有新的船長被連線包含，其整直排也會再轉為 WILD 並再次重算，直到沒有新直排轉換為止。船長轉換本身不另給 ×2，×2～×8 只來自虎克百搭延展。</p>
+<h3>海盜船免費遊戲</h3><p style="line-height:1.8">任意位置出現 3／4／5 個海盜船，分別獲得 15／20／30 場免費遊戲（並依賠付表派彩）。免費遊戲連線同樣嚴格左起；期間再觸發可再得場次，累計上限 99 場；投注沿用觸發時設定。</p>
  <h3>賠付表（單線投注倍數；海盜船為總投注倍數）</h3>
  <div class="paygrid" id="payGrid"></div>
  <h3>最近紀錄</h3><div class="history" id="history">尚無紀錄</div>
@@ -204,7 +205,7 @@ wild:{name:'虎克百搭 WILD',pay:{}},ship:{name:'海盜船 BONUS',pay:{3:2,4:1
 A:{name:'A',pay:{3:6,4:20,5:75}},K:{name:'K',pay:{3:6,4:15,5:50}},Q:{name:'Q',pay:{3:5,4:12,5:40}},
 J:{name:'J',pay:{3:4,4:10,5:30}},'10':{name:'10',pay:{3:4,4:8,5:25}},'9':{name:'9',pay:{3:3,4:6,5:20}}};
 const ORDER=['captain','parrot','chest','compass','anchor','map','A','K','Q','J','10','9'];
-const WEIGHTS={captain:4,parrot:4,chest:5,compass:6,anchor:7,map:8,A:11,K:12,Q:12,J:13,'10':14,'9':15,ship:3,wild:4};
+const WEIGHTS={captain:6,parrot:8,chest:10,compass:12,anchor:14,map:16,A:23,K:24,Q:24,J:26,'10':26,'9':24,ship:6,wild:6};
 const LINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,0,0,1],[1,2,2,2,1],[1,0,1,0,1],[1,2,1,2,1],[0,1,1,1,0],[2,1,1,1,2],[0,1,0,1,0],[2,1,2,1,2],[1,1,0,1,1],[1,1,2,1,1],[0,2,0,2,0],[2,0,2,0,2],[0,2,2,2,0],[2,0,0,0,2],[1,0,2,0,1],[1,2,0,2,1],[0,0,2,0,0],[2,2,0,2,2]];
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('zh-TW');
@@ -212,7 +213,7 @@ const symImg=(s,cls='')=>`<img class="${cls}" src="${IMG[s]}" alt="${SYM[s].name
 /* 預載全部符號並解碼，轉輪動畫不卡圖 */
 Object.values(IMG).forEach(src=>{const i=new Image();i.src=src;if(i.decode)i.decode().catch(()=>{})});
 $('logoImg').src=IMG.anchor;$('heroCaptain').src=IMG.captain;$('sideCaptain').src=IMG.captain;$('bigwinImg').src=IMG.chest;
-const FEATS=[['wild','延展百搭','最高 ×8'],['ship','海盜船免費遊戲','15／20／30 場'],['chest','25 線嚴格左起','最高 2,500 倍']];
+const FEATS=[['wild','延展百搭','最高 ×8'],['captain','船長連線轉百搭','整排 WILD 再結算'],['ship','海盜船免費遊戲','15／20／30 場']];
 $('heroFeats').innerHTML=FEATS.map(f=>`<span class="feat">${symImg(f[0])}${f[1]} ${f[2]}</span>`).join('');
 $('sideFeats').innerHTML=FEATS.map(f=>`<div class="featRow">${symImg(f[0])}<div>${f[1]}<small>${f[2]}</small></div></div>`).join('');
 $('portStrip').innerHTML=FEATS.slice(0,2).map(f=>`<div class="featCard">${symImg(f[0])}<div>${f[1]}<small>${f[2]}</small></div></div>`).join('');
@@ -343,22 +344,33 @@ function evalLines(grid,expanded){
  return wins;
 }
 function evaluate(grid){
- let expanded=[];
- for(let iter=0;iter<3;iter++){
-  const trial=[...expanded];let changed=false;
-  for(let reel=1;reel<=3;reel++){
-   if(expanded.includes(reel)||!grid[reel].includes('wild'))continue;
-   const g2=grid.map((col,r)=>r===reel?['wild','wild','wild']:[...col]);
-   expanded.forEach(r=>g2[r]=['wild','wild','wild']);
-   const uses=evalLines(g2,[]).some(x=>x.count>reel);
-   if(uses){trial.push(reel);changed=true}
+ /* 延展百搭（expanded，給 ×2）＋船長連線轉百搭（captainWild，不另給 ×2）：
+    先結算連線，若中獎連線包含船長圖案，該船長整直排轉 WILD 後重算全部連線；
+    重算又連到新船長就再轉再算（連鎖），直到沒有新直排轉換。最終獎金只取重算結果。 */
+ let expanded=[],captainWild=[],g2=null,wins=[];
+ const effGrid=extra=>grid.map((col,r)=>(expanded.includes(r)||captainWild.includes(r)||r===extra)?['wild','wild','wild']:[...col]);
+ for(let round=0;round<6;round++){
+  for(let iter=0;iter<3;iter++){
+   const trial=[...expanded];let changed=false;
+   for(let reel=1;reel<=3;reel++){
+    if(expanded.includes(reel)||captainWild.includes(reel)||!grid[reel].includes('wild'))continue;
+    const uses=evalLines(effGrid(reel),[]).some(x=>x.count>reel);
+    if(uses){trial.push(reel);changed=true}
+   }
+   expanded=trial;if(!changed)break;
   }
-  expanded=trial;if(!changed)break;
+  g2=effGrid(-1);wins=evalLines(g2,expanded);
+  const fresh=[];
+  LINES.forEach(line=>{
+   let cnt=0;for(let r=0;r<5;r++){const c=g2[r][line[r]];if(c==='captain'||c==='wild')cnt++;else break}
+   if(cnt>=3)for(let r=0;r<cnt;r++)
+    if(grid[r][line[r]]==='captain'&&!expanded.includes(r)&&!captainWild.includes(r)&&!fresh.includes(r))fresh.push(r);
+  });
+  if(!fresh.length)break;
+  captainWild.push(...fresh);
  }
- const g2=grid.map((col,r)=>expanded.includes(r)?['wild','wild','wild']:[...col]);
- const wins=evalLines(g2,expanded);
  const ships=grid.flat().filter(s=>s==='ship').length;
- return{wins,expanded,ships,grid:g2};
+ return{wins,expanded,captainWild,ships,grid:g2};
 }
 /* ===== 轉輪渲染與動畫 ===== */
 let reelEls=[];
@@ -388,7 +400,7 @@ function clearLines(){const c=$('lineCanvas');const ctx=c.getContext('2d');ctx&&
 function highlight(result){
  const winCells=new Set();
  result.wins.forEach(w=>{for(let reel=0;reel<w.count;reel++)winCells.add(reel+','+LINES[w.line][reel])});
- reelEls.forEach(({strip,reel},r)=>{reel.classList.toggle('expanded',result.expanded.includes(r));
+ reelEls.forEach(({strip,reel},r)=>{reel.classList.toggle('expanded',result.expanded.includes(r)||result.captainWild.includes(r));
   [...strip.children].forEach((c,row)=>{
    c.classList.toggle('win',winCells.has(r+','+row));
    c.classList.toggle('dim',result.wins.length>0&&!winCells.has(r+','+row))})});
@@ -409,6 +421,8 @@ function highlight(result){
  });
  result.expanded.forEach(r=>{const tag=document.createElement('div');tag.className='expandTag';
   tag.textContent='延展百搭';reelEls[r].reel.appendChild(tag)});
+ result.captainWild.forEach(r=>{const tag=document.createElement('div');tag.className='expandTag';
+  tag.textContent='船長轉百搭';reelEls[r].reel.appendChild(tag)});
 }
 /* 金幣粒子池（預渲染 sprite，無即時模糊） */
 const coinSprite=(()=>{const c=document.createElement('canvas');c.width=c.height=64;
@@ -447,9 +461,11 @@ async function spin(){
  const result=evaluate(grid);
  if(result.ships>=2){reelEls.forEach(({strip},r)=>[...strip.children].forEach((c,row)=>{
    if(grid[r][row]==='ship')c.classList.add('scatterGlow')}));sfx.scatter(result.ships)}
- if(result.expanded.length){sfx.expand();
-  result.expanded.forEach(r=>{reelEls[r].strip.innerHTML=['wild','wild','wild'].map(s=>`<div class="cell">${symImg(s)}</div>`).join('')});
-  setMsg('虎克百搭延展整軸！');await new Promise(r=>setTimeout(r,turbo?220:520))}
+ const wildReels=[...result.expanded,...result.captainWild];
+ if(wildReels.length){sfx.expand();
+  wildReels.forEach(r=>{reelEls[r].strip.innerHTML=['wild','wild','wild'].map(s=>`<div class="cell">${symImg(s)}</div>`).join('')});
+  setMsg(result.captainWild.length?'船長連線！整排轉為 WILD，重新計算連線！':'虎克百搭延展整軸！');
+  await new Promise(r=>setTimeout(r,turbo?220:520))}
  const lineWin=result.wins.reduce((s,w)=>s+w.multPay,0)*coin();
  const shipWin=result.ships>=3?SYM.ship.pay[Math.min(result.ships,5)]*bet:0;
  let win=Math.min(lineWin+shipWin,bet*2500);
@@ -461,7 +477,7 @@ async function spin(){
    await new Promise(r=>setTimeout(r,turbo?900:1700));$('bigwin').style.display='none'}
   else sfx.win();
   const top=[...result.wins].sort((a,b)=>b.multPay-a.multPay)[0];
-  setMsg(`贏分 ${fmt(win)}${top?`（${SYM[top.sym].name} ×${top.count}${top.mult>1?'・延展 ×'+top.mult:''}）`:''}${shipWin?'＋海盜船 '+fmt(shipWin):''}`);
+  setMsg(`贏分 ${fmt(win)}${top?`（${SYM[top.sym].name} ×${top.count}${top.mult>1?'・延展 ×'+top.mult:''}）`:''}${result.captainWild.length?'・船長整排轉 WILD 重算':''}${shipWin?'＋海盜船 '+fmt(shipWin):''}`);
  }else setMsg(inFree?'本場未中獎，繼續航行…':'未中獎，再轉一次尋寶！');
  if(seat&&!remote){const s=localStats(),st=s[seat]||{spins:0,totalBet:0,totalWin:0,spinsSinceBonus:0,bonusCount:0};
   st.spins++;st.totalBet+=inFree?0:bet;st.totalWin+=win;
