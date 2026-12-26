@@ -876,10 +876,10 @@ function updateUI(){
   var showDouble=G&&(pendingWin||G.showDouble);
   $("doublePanel").classList.toggle("show",!!showDouble);
   /* 手機上比倍面板出現時自動捲入畫面，避免被底部操作列擋住 */
-  if(showDouble&&!window.__dblShown&&!auto&&
-     window.matchMedia("(max-width:640px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)").matches){
-    setTimeout(function(){$("doublePanel").scrollIntoView({behavior:"smooth",block:"start"});},60);
-  }
+  <!-- if(showDouble&&!window.__dblShown&&!auto&& -->
+     <!-- window.matchMedia("(max-width:640px) and (orientation:portrait), (orientation:landscape) and (max-height:500px)").matches){ -->
+    <!-- setTimeout(function(){$("doublePanel").scrollIntoView({behavior:"smooth",block:"start"});},60); -->
+  <!-- } -->
   window.__dblShown=!!showDouble;
   if(showDouble){
     $("doublePot").textContent=fmt(G.pot);
